@@ -22,7 +22,6 @@ use crate::file_clipboard::FileClipboard;
 use crate::filexfer::FileTransfer;
 use crate::host::{HOST_CALL_TIMEOUT, Host};
 use crate::ifaces::{AgentIface, ClipboardIface, DisplayIface, Shared};
-use crate::printer::ClientPrinters;
 
 struct Session {
     generation: u64,
@@ -35,7 +34,6 @@ pub async fn run() -> Result<()> {
     let locked = Arc::new(AtomicBool::new(false));
     let mut features: Vec<Arc<dyn Feature>> = vec![
         Arc::new(FileTransfer::new(locked.clone())),
-        Arc::new(ClientPrinters::new(Host::new(notify_tx.clone()))),
         Arc::new(FileClipboard::new(
             Host::new(notify_tx.clone()),
             locked.clone(),

@@ -3,15 +3,22 @@
 //! What earlier versions of the agent left in the guest, which `install`
 //! and `uninstall` remove. Nothing is there on a guest that never had them.
 //!
-//! - Before 0.6, the agent was `ameleo-display-agent`: its service, its
-//!   Print Support App package (`Ameleo.DisplayAgent.Printers`, with the
-//!   virtual printers it made) and its registry key, whose saved display
-//!   effects move to the new key.
+//! - Before 0.8, the agent made the client printers, as virtual printers of
+//!   a Print Support App package: `Ameleo.QdwAgent.Printers`, and before 0.6
+//!   `Ameleo.DisplayAgent.Printers`. The packages go for all users, with
+//!   their virtual printers.
+//! - Before 0.6, the agent was `ameleo-display-agent`: its service and its
+//!   registry key, whose saved display effects move to the new key.
 //! - Before 0.5, the agent made the client cameras itself: the registration
 //!   of their media source, `vcam_source.dll` (HKLM CLSIDs, as `regsvr32`
 //!   made them), and the AppContainer profile of their decoder.
 
 use std::time::{Duration, Instant};
+
+use anyhow::{Context, Result, bail};
+use windows::Management::Deployment::{DeploymentResult, PackageManager, RemovalOptions};
+use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx};
+use windows_core::HSTRING;
 
 use windows_sys::Win32::Foundation::ERROR_SERVICE_DOES_NOT_EXIST;
 use windows_sys::Win32::Security::Isolation::DeleteAppContainerProfile;
@@ -31,8 +38,12 @@ use crate::win::wide;
 const OLD_SERVICE: &str = "ameleo-display-agent";
 /// Its registry key, where the display effects to restore are saved.
 const OLD_REGISTRY_KEY: &str = r"SOFTWARE\ameleo-display-agent";
-/// Its Print Support App package.
-pub const OLD_PACKAGE_FAMILY_NAME: &str = "Ameleo.DisplayAgent.Printers_8ndmhckkynd76";
+/// The Print Support App packages of the client printers, the one before 0.6
+/// first.
+const PRINT_PACKAGE_FAMILIES: [&str; 2] = [
+    "Ameleo.DisplayAgent.Printers_8ndmhckkynd76",
+    "Ameleo.QdwAgent.Printers_8ndmhckkynd76",
+];
 /// How long the old service gets to remove its printers and stop.
 const STOP_TIMEOUT: Duration = Duration::from_secs(20);
 
@@ -40,10 +51,12 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(20);
 pub fn remove() {
     remove_old_service();
     move_display_settings();
-    match crate::printer::app_package::uninstall_family(OLD_PACKAGE_FAMILY_NAME) {
-        Ok(true) => println!("printer app of a previous version removed for all users"),
-        Ok(false) => {}
-        Err(e) => println!("printer app of a previous version not removed: {e:#}"),
+    for family in PRINT_PACKAGE_FAMILIES {
+        match uninstall_package(family) {
+            Ok(true) => println!("printer app of a previous version removed for all users"),
+            Ok(false) => {}
+            Err(e) => println!("printer app of a previous version not removed: {e:#}"),
+        }
     }
     remove_camera_leftovers();
 }
@@ -141,4 +154,42 @@ fn remove_camera_leftovers() {
     if removed {
         println!("virtual camera source of a previous version unregistered");
     }
+}
+
+/// The packages of `family` for all users, if installed; their virtual
+/// printers go with them.
+fn uninstall_package(family: &str) -> Result<bool> {
+    let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
+    let pm = PackageManager::new()?;
+    let family = HSTRING::from(family);
+    let packages: Vec<_> = pm
+        .FindPackagesByPackageFamilyName(&family)?
+        .into_iter()
+        .collect();
+    // Not provisioned: nothing to undo.
+    let _ = pm
+        .DeprovisionPackageForAllUsersAsync(&family)
+        .and_then(|op| op.join());
+    for p in &packages {
+        let name = p.Id()?.FullName()?;
+        let what = format!("removing {}", name.to_string_lossy());
+        let r = pm
+            .RemovePackageWithOptionsAsync(&name, RemovalOptions::RemoveForAllUsers)
+            .and_then(|op| op.join())
+            .with_context(|| what.clone())?;
+        deployed(&what, r)?;
+    }
+    Ok(!packages.is_empty())
+}
+
+fn deployed(what: &str, r: DeploymentResult) -> Result<()> {
+    let code = r.ExtendedErrorCode()?;
+    if code.is_err() {
+        bail!(
+            "{what}: {} ({:#010x})",
+            r.ErrorText()?.to_string_lossy(),
+            code.0
+        );
+    }
+    Ok(())
 }

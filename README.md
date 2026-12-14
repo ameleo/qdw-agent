@@ -5,18 +5,16 @@ the host and the agent talk over one virtio-serial port, with a peer-to-peer D-B
 and one versioned D-Bus interface per feature, as defined by
 [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
 
-It provides the clipboard (text, images and files), the file transfer to Downloads, the client
-printers, the display effects, and the signed-in user's consent before someone views or controls
-the session.
+It provides the clipboard (text, images and files), the file transfer to Downloads, the display
+effects, and the signed-in user's consent before someone views or controls the session.
 
 The agent does not move the pointer: the host drives a USB tablet, which works from boot, on the
 logon screen and without the agent. On several monitors, a mouse filter driver makes the tablet
 cover the whole virtual desktop.
 
-It runs on Windows 10 (version 1703 or later) and Windows 11. The client printers need the Print
-Support App package (`qdw-agent-print.msix`), which needs Windows 11 (build 22000 or
-later); without it, the agent runs without printers. The client cameras are not the agent's: the
-host redirects them as USB devices, which Windows drives as ordinary webcams.
+It runs on Windows 10 (version 1703 or later) and Windows 11. The client cameras and printers are
+not the agent's: the host redirects them as USB devices, a webcam and an IPP over USB printer,
+which Windows drives with its own drivers.
 
 ## QEMU setup
 
@@ -48,7 +46,6 @@ The modules of `crates/agent/src`, by feature:
 | `clipboard/` | The clipboard formats and their conversions |
 | `file_clipboard/` | The clipboard of files: file lists, the virtual file data object and its helper process |
 | `feature`, `filexfer` | The features with their own interfaces; files sent from the host and saved in Downloads |
-| `printer/` | Client printers: the link with the Print Support App, jobs, PrintTickets and XPS |
 | `consent` | The user's consent: the request dialog, the corner panel and the band around the screens |
 | `user`, `win` | User session and Win32 helpers |
 
@@ -63,8 +60,7 @@ cargo build --release -p qdw-agent --target-dir target\static
 
 With the static C runtime, nothing else needs to be installed in the guest. Each release on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases) provides the
-agent, already built, in a zip. The Print Support App package is not in the zip: it is distributed
-apart.
+agent, already built, in a zip.
 
 ## Installing in the guest
 
@@ -78,21 +74,17 @@ sc.exe start qdw-agent
 
 `install` and `uninstall` also remove what earlier versions left in the guest:
 
+* Before 0.8, the agent made the client printers, as virtual printers of a Print Support App:
+  its package, `Ameleo.QdwAgent.Printers` (before 0.6 `Ameleo.DisplayAgent.Printers`), is
+  removed for all users with its virtual printers. `qdw-agent-print.msix` and `.cer` may then be
+  deleted; the `CN=Ameleo` certificate that `install` trusted stays in
+  `LocalMachine\TrustedPeople`.
 * Before 0.6, the agent was `ameleo-display-agent.exe`. Its service, `ameleo-display-agent`, is
-  stopped and deleted (it holds the port), its Print Support App package
-  (`Ameleo.DisplayAgent.Printers`) is removed for all users with its virtual printers, and the
-  display effects saved under `HKLM\SOFTWARE\ameleo-display-agent` move to
+  stopped and deleted (it holds the port), and the display effects saved under `HKLM\SOFTWARE\ameleo-display-agent` move to
   `HKLM\SOFTWARE\qdw-agent`. The old files (`ameleo-display-agent.exe`, the old `.msix` and
   `.cer`, `C:\ProgramData\ameleo-display-agent`) may then be deleted.
 * Before 0.5, the agent made the client cameras: the registration of the virtual camera source,
   `vcam_source.dll`, and the AppContainer profile of its decoder go. The DLL may then be deleted.
-
-When `qdw-agent-print.msix`, the Print Support App of the client printers, is next to
-the executable, `install` also installs it. It trusts `qdw-agent-print.cer`, which
-must also be next to the executable, in `LocalMachine\TrustedPeople`, provisions the package for
-all users (each user gets it at their next logon), and adds it for the user running `install`.
-Running `install` again with a newer package updates it. `uninstall` removes the package for all
-users.
 
 If spice-vdagent (the `spice-agent` service) is installed, stop and disable it: both agents
 would try to own the clipboard.
@@ -119,7 +111,7 @@ Logging never blocks the agent: if the writer falls behind, lines are dropped.
 
 | Variable | Default | Effect |
 |---|---|---|
-| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::printer=trace` |
+| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::file_clipboard=trace` |
 
 ## How the agent implements the protocol
 
@@ -148,39 +140,6 @@ Files are exchanged the MS-RDPECLIP way (`FileClipboard1`, `Host.FileClipboard1`
   `qdw-agent.exe clipboard-helper`, which the session agent starts as the logged on
   user and talks to over two pipes. It reads ahead, so a large paste streams.
 
-### Printers
-
-Each client printer (`Printer1`, `Host.Printer1`) is a **virtual printer** of a Print Support
-App, an MSIX package based on the inbox **Microsoft Virtual Print Class Driver**. No third-party
-driver and no IPP are involved: the printers work with Windows protected print and show its
-badge in Settings. The app is a separate program, not part of this repository; without it, the
-agent has no client printers. The agent and the app talk over the named pipe
-`\\.\pipe\qdw-agent-print`, with the `print_link` module of the protocol.
-
-* **Installation.** Windows only installs virtual printers for the calling user, and it refuses
-  requests from the agent (SYSTEM), even when the agent impersonates the user. The app therefore
-  starts at logon, connects to the agent, and installs, removes and sets the default printers of
-  its user on the agent's request. Printers for a user who has not logged on yet are installed
-  when the app connects. Each time the app connects, the agent brings the user's virtual
-  printers in line with its own list.
-* **Printer identity.** The URI of a virtual printer is `qdw-agent:<slot>`. The app's
-  tasks pass it to the agent with each request.
-* **Options and preferences.** The agent gives the app the client driver's PrintCapabilities and
-  default PrintTicket, from which the app builds the printer's capabilities. The printing
-  preferences open the client driver's own dialog on the client, through the host
-  (`Host.Printer1.DocumentProperties`); the agent waits up to 30 minutes for the user to close it.
-* **Jobs.** The app passes each job to the agent as OpenXPS with its PrintTicket. The agent puts
-  the ticket for the client driver into the document (`Metadata/Job_PT.xml`) and sends the job to
-  the host in chunks, up to 1 GB.
-* **Security.** The pipe only accepts processes of the app's package
-  (`Ameleo.QdwAgent.Printers_8ndmhckkynd76`) when that package is installed under
-  `%ProgramFiles%\WindowsApps`, so from a package signed by a trusted certificate: a family name
-  alone proves nothing, since a package registered from a folder in developer mode can claim any.
-  Apart from the capabilities requests, the process must also run in the agent's session.
-* **Lifecycle.** The printers are named `<client name> (redirected)`. When a client session ends
-  (`Agent1.Reset`, a new D-Bus session), they are kept for 60 seconds, then removed; a printer
-  with the same name in the next session reuses the existing one. `RemovePrinter` and stopping
-  the agent remove them at once. Removing the app's package removes them all.
 
 ### Consent
 
@@ -211,12 +170,11 @@ the temp directory.
 | Clipboard text, both ways, on demand | Same; the agent converts line endings |
 | Clipboard images in PNG and BMP | Same, plus the registered `PNG` format, which keeps transparency |
 | No file copy and paste through the clipboard | Files and folders, both ways, the MS-RDPECLIP way (`FileClipboard1`) |
-| No client printers | Client printers as virtual printers of the Print Support App, under Windows protected print (`Printer1`) |
 | Host clipboard lost when the desktop switches | Announced again on the new desktop |
 | Maximum clipboard size | `Clipboard1.MaxSize` property |
 | Disabling wallpaper, font smoothing and animations, kept across reboots and applied again at logon | Same |
 | File transfer to Downloads, `name (n).ext`, disk space check, refused when locked, opens Explorer | Same, with flow control through method replies |
-| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the host clipboard, aborts the file transfers, removes the client printers, and locks the session; stopping the agent removes them too |
+| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the host clipboard, aborts the file transfers, and locks the session |
 | The service restarts the agent after a crash or a console change | Same |
 | Monitor configuration (`SetDisplayConfig`) | **Left out on purpose**: the layout belongs to the display driver |
 | Color depth | Left out (meaningless on a virtual GPU) |

@@ -3,6 +3,19 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
+## Unreleased
+
+### Removed
+
+- **Client printers** (`Printer1`): the host now redirects the client's printers as IPP over USB
+  devices, which Windows drives with its own IPP class driver, so the agent no longer makes
+  virtual printers and no longer talks to a Print Support App. Gone with them: the
+  `\\.\pipe\qdw-agent-print` pipe, the installation of `qdw-agent-print.msix` by `install`, and
+  the PrintTicket and XPS handling. `install` and `uninstall` remove the Print Support App
+  package of earlier versions (`Ameleo.QdwAgent.Printers`, and `Ameleo.DisplayAgent.Printers`
+  before 0.6) for all users, with its virtual printers; the `CN=Ameleo` certificate stays
+  trusted.
+
 ## 0.7.0 — 2026-12-10
 
 The agent no longer moves the pointer: the host drives its USB tablet, with a mouse filter

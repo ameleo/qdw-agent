@@ -427,8 +427,8 @@ pub fn install() -> Result<()> {
         if svc.is_null() {
             let e = std::io::Error::last_os_error();
             CloseServiceHandle(scm);
-            // Installed already: `install` again updates the rest (printer
-            // app).
+            // Installed already: `install` again still removes what earlier
+            // versions left.
             if e.raw_os_error() != Some(windows_sys::Win32::Foundation::ERROR_SERVICE_EXISTS as i32)
             {
                 bail!("CreateService failed: {e}");
@@ -448,7 +448,6 @@ pub fn install() -> Result<()> {
             CloseServiceHandle(scm);
         }
     }
-    crate::printer::install();
     println!("service {SERVICE_NAME} installed, start it with: sc.exe start {SERVICE_NAME}");
     Ok(())
 }
@@ -477,7 +476,6 @@ pub fn uninstall() -> Result<()> {
             bail!("DeleteService failed: {e}");
         }
     }
-    crate::printer::uninstall();
     crate::previous::remove();
     println!("service {SERVICE_NAME} removed (stop it first if it is running)");
     Ok(())

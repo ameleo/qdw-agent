@@ -35,8 +35,6 @@ mod ifaces;
 #[cfg(windows)]
 mod previous;
 #[cfg(windows)]
-mod printer;
-#[cfg(windows)]
 mod service;
 #[cfg(windows)]
 mod session;

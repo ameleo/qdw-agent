@@ -344,7 +344,6 @@ version = "0.7.0"
 dependencies = [
  "anyhow",
  "async-trait",
- "miniz_oxide 0.9.1",
  "png",
  "qdw-agent-protocol",
  "tokio",
