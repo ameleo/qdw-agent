@@ -47,6 +47,8 @@ The modules of `crates/agent/src`, by feature:
 | `file_clipboard/` | The clipboard of files: file lists, the virtual file data object and its helper process |
 | `feature`, `filexfer` | The features with their own interfaces; files sent from the host and saved in Downloads |
 | `consent` | The user's consent: the request dialog, the corner panel and the band around the screens |
+| `host` | Calls from the agent's threads to the host, on the session task |
+| `previous` | What earlier versions left in the guest, which `install` and `uninstall` remove |
 | `user`, `win` | User session and Win32 helpers |
 
 ## Building
@@ -166,7 +168,7 @@ the temp directory.
 
 | spice-vdagent | This agent |
 |---|---|
-| Absolute mouse, multiple monitors, 5 buttons, wheel | **Left to the host**: a USB tablet, with a mouse filter driver for several monitors (`Mouse1` is not served) |
+| Absolute mouse, multiple monitors, 5 buttons, wheel | **Left to the host**: a USB tablet, with a mouse filter driver for several monitors; the protocol has no mouse interface any more |
 | Clipboard text, both ways, on demand | Same; the agent converts line endings |
 | Clipboard images in PNG and BMP | Same, plus the registered `PNG` format, which keeps transparency |
 | No file copy and paste through the clipboard | Files and folders, both ways, the MS-RDPECLIP way (`FileClipboard1`) |

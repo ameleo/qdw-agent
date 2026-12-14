@@ -48,8 +48,8 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 use super::call::{HostCall, HostReply, wake_on_replies};
 use super::filelist::{self, Entry};
-use super::formats;
 use super::helper::Calls;
+use crate::clipboard;
 use crate::win::{Event, wide};
 
 /// Wait on one host call. Backstop only: the service answers every call
@@ -321,7 +321,7 @@ fn run(rx: std_mpsc::Receiver<OleCmd>, wake: &Event, host: HostLink) {
         descriptor: register("FileGroupDescriptorW"),
         contents: register("FileContents"),
         drop_effect: register("Preferred DropEffect"),
-        png: formats::png_format(),
+        png: clipboard::png_format(),
     };
     // Ids unique across processes: a restarted helper must not reuse the
     // ids of locks the previous one still releases.
@@ -424,7 +424,7 @@ impl DataObject {
             fmt(formats.drop_effect, TYMED_HGLOBAL.0),
         ];
         // Text or images announced with the files.
-        for cf in formats::formats_for(mimes, formats.png) {
+        for cf in clipboard::formats_for(mimes, formats.png) {
             offered.push(fmt(cf as u16, TYMED_HGLOBAL.0));
         }
         Self {
@@ -529,7 +529,7 @@ impl Drop for DataObject {
 }
 
 fn hglobal_medium(bytes: &[u8]) -> windows_core::Result<STGMEDIUM> {
-    let h = formats::global_from(bytes).map_err(|_| windows_core::Error::from(E_FAIL))?;
+    let h = clipboard::global_from(bytes).map_err(|_| windows_core::Error::from(E_FAIL))?;
     let mut m = STGMEDIUM {
         tymed: TYMED_HGLOBAL.0 as u32,
         ..Default::default()
@@ -674,7 +674,7 @@ impl DataObject {
         }
         // Text / image announced with the files.
         let format = u32::from(cf);
-        let mimes = formats::host_mimes_for(format, self.formats.png, &self.host_mimes);
+        let mimes = clipboard::host_mimes_for(format, self.formats.png, &self.host_mimes);
         let (m, data) = self
             .host
             .call(HostCall::Request {
@@ -682,7 +682,7 @@ impl DataObject {
                 mimes,
             })
             .map_err(fail)?;
-        let h = formats::to_handle(format, self.formats.png, &m, &data).map_err(fail)?;
+        let h = clipboard::to_handle(format, self.formats.png, &m, &data).map_err(fail)?;
         let mut medium = STGMEDIUM {
             tymed: TYMED_HGLOBAL.0 as u32,
             ..Default::default()
