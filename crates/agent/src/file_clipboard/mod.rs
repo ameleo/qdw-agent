@@ -27,7 +27,8 @@ use windows_sys::Win32::System::DataExchange::IsClipboardFormatAvailable;
 use windows_sys::Win32::System::Ole::CF_HDROP;
 use zbus::connection::Builder;
 
-use crate::feature::{ClipboardFormats, Feature, MakeData};
+use crate::clipboard::MakeData;
+use crate::feature::Feature;
 use crate::host::Host;
 use filelist::GuestFiles;
 use olecb::OleCmd;
@@ -55,6 +56,11 @@ impl FileClipboard {
             locked,
         }))
     }
+
+    /// Its clipboard type, for the desktop thread.
+    pub fn formats(&self) -> Arc<FileFormats> {
+        Arc::new(FileFormats(self.0.clone()))
+    }
 }
 
 impl Feature for FileClipboard {
@@ -74,10 +80,6 @@ impl Feature for FileClipboard {
 
     fn stop(&self) {
         self.reset();
-    }
-
-    fn clipboard_formats(&self) -> Option<Arc<dyn ClipboardFormats>> {
-        Some(Arc::new(Formats(self.0.clone())))
     }
 }
 
@@ -99,11 +101,14 @@ impl State {
     }
 }
 
-/// The `mime::FILE_LIST` type of `Clipboard1`.
-struct Formats(Arc<State>);
+/// The `mime::FILE_LIST` type of `Clipboard1`, for the desktop thread, which
+/// calls these methods: they must answer quickly.
+pub struct FileFormats(Arc<State>);
 
-impl ClipboardFormats for Formats {
-    fn guest_mimes(&self) -> Vec<String> {
+impl FileFormats {
+    /// The file list type, when the guest clipboard holds files. The
+    /// clipboard is not open: `IsClipboardFormatAvailable` tells.
+    pub fn guest_mimes(&self) -> Vec<String> {
         if unsafe { IsClipboardFormatAvailable(CF_HDROP_U) } != 0 {
             vec![mime::FILE_LIST.to_string()]
         } else {
@@ -111,7 +116,9 @@ impl ClipboardFormats for Formats {
         }
     }
 
-    fn guest_changed(&self, serial: u32) {
+    /// The guest clipboard changed and is announced to the host under
+    /// `serial`.
+    pub fn guest_changed(&self, serial: u32) {
         // A new guest copy: the previous file list is not current anymore.
         self.0.files.lock().unwrap().clipboard_changed(serial);
         // Do not keep a guest file open (and locked against deletion) once
@@ -119,7 +126,14 @@ impl ClipboardFormats for Formats {
         *self.0.open_file.lock().unwrap() = None;
     }
 
-    fn read(&self, mime_type: &str, serial: u32) -> Option<std::result::Result<MakeData, String>> {
+    /// The host reads the guest clipboard as `mime_type`, the clipboard being
+    /// open: `None` when it is not the file list. The list is made by the
+    /// returned function, on a blocking thread.
+    pub fn read(
+        &self,
+        mime_type: &str,
+        serial: u32,
+    ) -> Option<std::result::Result<MakeData, String>> {
         if mime_type != mime::FILE_LIST || unsafe { IsClipboardFormatAvailable(CF_HDROP_U) } == 0 {
             return None;
         }
@@ -133,7 +147,9 @@ impl ClipboardFormats for Formats {
         Some(Ok(Box::new(move || state.file_list(serial, &raw))))
     }
 
-    fn host_grab(&self, serial: u32, mimes: &[String]) -> bool {
+    /// The host owns the clipboard with `mimes`: `true` when they hold files,
+    /// which the clipboard helper puts on the clipboard itself.
+    pub fn host_grab(&self, serial: u32, mimes: &[String]) -> bool {
         if !mimes.iter().any(|m| m == mime::FILE_LIST) {
             return false;
         }
@@ -148,11 +164,15 @@ impl ClipboardFormats for Formats {
         true
     }
 
-    fn host_release(&self) {
+    /// The host gave up the clipboard that it took, or another host grab
+    /// replaced it.
+    pub fn host_release(&self) {
         self.0.helper.send(OleCmd::Clear);
     }
 
-    fn owns(&self, pid: u32) -> bool {
+    /// Process `pid` is the clipboard helper: its changes are not copies
+    /// made by the user.
+    pub fn owns(&self, pid: u32) -> bool {
         self.0.helper.pid() == Some(pid)
     }
 }

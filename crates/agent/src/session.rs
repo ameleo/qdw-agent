@@ -32,22 +32,17 @@ struct Session {
 pub async fn run() -> Result<()> {
     let (notify_tx, mut notify_rx) = mpsc::unbounded_channel();
     let locked = Arc::new(AtomicBool::new(false));
+    let file_clipboard = FileClipboard::new(Host::new(notify_tx.clone()), locked.clone());
+    let files = file_clipboard.formats();
     let mut features: Vec<Arc<dyn Feature>> = vec![
         Arc::new(FileTransfer::new(locked.clone())),
-        Arc::new(FileClipboard::new(
-            Host::new(notify_tx.clone()),
-            locked.clone(),
-        )),
+        Arc::new(file_clipboard),
     ];
     match Consent::new(locked.clone()) {
         Ok(c) => features.push(Arc::new(c)),
         Err(e) => tracing::warn!("nobody may view or control the session: {e}"),
     }
-    let formats = features
-        .iter()
-        .filter_map(|f| f.clipboard_formats())
-        .collect();
-    let shared = Shared::new(desktop::spawn(notify_tx, formats)?, locked, features);
+    let shared = Shared::new(desktop::spawn(notify_tx, Some(files))?, locked, features);
     // The host empties the guest of what its clients added at client
     // disconnection (Agent1.Reset) or session end; this covers stopping
     // without one (service stop, VM shutdown with a client connected).
@@ -247,11 +242,7 @@ mod tests {
         let (notify_tx, _notify_rx) = mpsc::unbounded_channel();
         let locked = Arc::new(AtomicBool::new(false));
         let features: Vec<Arc<dyn Feature>> = vec![Arc::new(FileTransfer::new(locked.clone()))];
-        let shared = Shared::new(
-            desktop::spawn(notify_tx, Vec::new()).unwrap(),
-            locked,
-            features,
-        );
+        let shared = Shared::new(desktop::spawn(notify_tx, None).unwrap(), locked, features);
 
         let (g_out_tx, mut g_out_rx) = mpsc::channel(64);
         let (c_out_tx, mut c_out_rx) = mpsc::channel(64);

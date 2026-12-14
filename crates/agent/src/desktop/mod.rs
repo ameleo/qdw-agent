@@ -49,7 +49,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 use zbus::proxy::CacheProperties;
 
 use crate::clipboard;
-use crate::feature::ClipboardFormats;
+use crate::file_clipboard::FileFormats;
 use crate::host::{CallFn, Host, HostReply};
 use crate::win::{Event, from_wide, wide};
 use display_settings::Effects;
@@ -125,13 +125,12 @@ enum Owner {
     Guest {
         mimes: Vec<String>,
     },
-    /// `taken`: the format provider that put the host's data on the clipboard
-    /// itself (index in `Desktop::formats`); otherwise our window offers it
-    /// with delayed rendering.
+    /// `taken`: the file clipboard put the host's files on the clipboard itself;
+    /// otherwise our window offers the host's data with delayed rendering.
     Host {
         serial: u32,
         mimes: Vec<String>,
-        taken: Option<usize>,
+        taken: bool,
     },
 }
 
@@ -145,8 +144,8 @@ struct Desktop {
     effects: Effects,
     notify: mpsc::UnboundedSender<Notify>,
     host: Host,
-    /// The clipboard formats of the features (the file list).
-    formats: Vec<Arc<dyn ClipboardFormats>>,
+    /// The file list type of the clipboard (`None` in tests).
+    files: Option<Arc<FileFormats>>,
 }
 
 thread_local! {
@@ -156,7 +155,7 @@ thread_local! {
 /// Starts the desktop thread.
 pub fn spawn(
     notify: mpsc::UnboundedSender<Notify>,
-    formats: Vec<Arc<dyn ClipboardFormats>>,
+    files: Option<Arc<FileFormats>>,
 ) -> std::io::Result<DesktopHandle> {
     let wake = Arc::new(Event::new(false)?);
     let (tx, rx) = std_mpsc::channel();
@@ -173,7 +172,7 @@ pub fn spawn(
         let wake = wake.clone();
         std::thread::Builder::new()
             .name("desktop".into())
-            .spawn(move || run(rx, &wake, &switched, notify, formats))?;
+            .spawn(move || run(rx, &wake, &switched, notify, files))?;
     }
     Ok(DesktopHandle { tx, wake })
 }
@@ -202,7 +201,7 @@ fn run(
     wake: &Event,
     switched: &AtomicBool,
     notify: mpsc::UnboundedSender<Notify>,
-    formats: Vec<Arc<dyn ClipboardFormats>>,
+    files: Option<Arc<FileFormats>>,
 ) {
     let class = wide(CLASS_NAME);
     let wc = WNDCLASSW {
@@ -260,7 +259,7 @@ fn run(
                 effects: effects.unwrap_or_default(),
                 notify: notify.clone(),
                 host: Host::new(notify.clone()),
-                formats: formats.clone(),
+                files: files.clone(),
             });
             d.hwnd = hwnd;
             // A lock (or an unlock) the notification missed, the window
@@ -281,12 +280,12 @@ fn run(
                     display_settings::grayscale_font_smoothing();
                 }
             }
-            // Delayed formats died with the old window. What a feature
-            // put on the clipboard does not depend on our window.
+            // Delayed formats died with the old window. What the file
+            // clipboard put on the clipboard does not depend on our window.
             if let Owner::Host {
                 serial,
                 mimes,
-                taken: None,
+                taken: false,
             } = d.owner.clone()
             {
                 d.host_grab(serial, mimes);
@@ -437,14 +436,14 @@ fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
                     let res = if matches!(d.owner, Owner::Host { .. }) {
                         Err("the host owns the clipboard".to_string())
                     } else {
-                        clipboard::read(d.hwnd, &mimes, d.png, &d.formats, d.guest_serial)
+                        clipboard::read(d.hwnd, &mimes, d.png, d.files.as_deref(), d.guest_serial)
                     };
                     match &res {
                         Ok(clipboard::Content::Data(m, data)) => {
                             tracing::info!(?mimes, mime = %m, bytes = data.len(), "host read the guest clipboard")
                         }
                         Ok(clipboard::Content::Deferred(m, _)) => {
-                            tracing::info!(?mimes, mime = %m, "host read the guest clipboard (feature)")
+                            tracing::info!(?mimes, mime = %m, "host read the guest clipboard (file list)")
                         }
                         Err(e) => tracing::warn!(?mimes, "host read of the guest clipboard failed: {e}"),
                     }
@@ -476,7 +475,7 @@ impl Desktop {
     /// Announces the guest clipboard to the host under a new serial.
     fn guest_grabbed(&mut self, mimes: Vec<String>) {
         self.guest_serial += 1;
-        for f in &self.formats {
+        if let Some(f) = &self.files {
             f.guest_changed(self.guest_serial);
         }
         let _ = self.notify.send(Notify::ClipboardGrabbed {
@@ -485,32 +484,24 @@ impl Desktop {
         });
     }
 
-    /// Offers the host's data: through a feature that takes it,
+    /// Offers the host's data: its files through the file clipboard,
     /// otherwise with delayed rendering on our window.
     fn host_grab(&mut self, serial: u32, mimes: Vec<String>) {
-        let previous = match self.owner {
-            Owner::Host { taken, .. } => taken,
-            _ => None,
-        };
-        if let Some(i) = self
-            .formats
-            .iter()
-            .position(|f| f.host_grab(serial, &mimes))
+        let taken_before = matches!(self.owner, Owner::Host { taken: true, .. });
+        if let Some(f) = &self.files
+            && f.host_grab(serial, &mimes)
         {
             // It takes the clipboard over from our window if we had it.
-            tracing::info!(serial, ?mimes, "host owns the clipboard, through a feature");
-            if let Some(p) = previous.filter(|&p| p != i) {
-                self.formats[p].host_release();
-            }
+            tracing::info!(serial, ?mimes, "host owns the clipboard, with files");
             self.owner = Owner::Host {
                 serial,
                 mimes,
-                taken: Some(i),
+                taken: true,
             };
             return;
         }
-        if let Some(p) = previous {
-            self.formats[p].host_release();
+        if taken_before && let Some(f) = &self.files {
+            f.host_release();
         }
         let formats = clipboard::formats_for(&mimes, self.png);
         if formats.is_empty() {
@@ -531,7 +522,7 @@ impl Desktop {
         self.owner = Owner::Host {
             serial,
             mimes,
-            taken: None,
+            taken: false,
         };
     }
 
@@ -540,8 +531,10 @@ impl Desktop {
             return;
         };
         self.owner = Owner::None;
-        if let Some(i) = taken {
-            self.formats[i].host_release();
+        if taken {
+            if let Some(f) = &self.files {
+                f.host_release();
+            }
             return;
         }
         if let Some(_guard) = clipboard::OpenGuard::open(self.hwnd)
@@ -553,9 +546,13 @@ impl Desktop {
 
     fn clipboard_changed(&mut self) {
         if self.owned_by_us() {
-            return; // our own grab, on our window or a feature's
+            return; // our own grab, on our window or the clipboard helper's
         }
-        let mut mimes: Vec<String> = self.formats.iter().flat_map(|f| f.guest_mimes()).collect();
+        let mut mimes: Vec<String> = self
+            .files
+            .as_ref()
+            .map(|f| f.guest_mimes())
+            .unwrap_or_default();
         mimes.extend(clipboard::available_mimes(self.png));
         tracing::info!(?mimes, "guest clipboard changed");
         if !mimes.is_empty() {
@@ -592,8 +589,8 @@ impl Desktop {
         }
     }
 
-    /// The clipboard owner window belongs to this process, or to
-    /// a feature's helper.
+    /// The clipboard owner window belongs to this process, or to the
+    /// clipboard helper.
     fn owned_by_us(&self) -> bool {
         let owner = unsafe { GetClipboardOwner() };
         if owner.is_null() {
@@ -601,7 +598,7 @@ impl Desktop {
         }
         let mut pid = 0u32;
         unsafe { GetWindowThreadProcessId(owner, &mut pid) };
-        pid == unsafe { GetCurrentProcessId() } || self.formats.iter().any(|f| f.owns(pid))
+        pid == unsafe { GetCurrentProcessId() } || self.files.as_ref().is_some_and(|f| f.owns(pid))
     }
 }
 
@@ -697,11 +694,11 @@ unsafe extern "system" fn wnd_proc(
         // The window goes away with a host grab: the formats are lost, the
         // grab is replayed on the next window.
         WM_RENDERALLFORMATS => {}
-        // Only about our window: what a feature put on the clipboard is
+        // Only about our window: what the clipboard helper put on it is
         // not ours to forget here, a foreign copy shows up as
         // WM_CLIPBOARDUPDATE.
         WM_DESTROYCLIPBOARD => with(&mut |d| {
-            if matches!(d.owner, Owner::Host { taken: None, .. }) {
+            if matches!(d.owner, Owner::Host { taken: false, .. }) {
                 d.owner = Owner::None;
             }
         }),

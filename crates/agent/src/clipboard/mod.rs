@@ -21,9 +21,7 @@ use windows_sys::Win32::System::Memory::{
 };
 use windows_sys::Win32::System::Ole::{CF_BITMAP, CF_DIB, CF_UNICODETEXT};
 
-use std::sync::Arc;
-
-use crate::feature::{ClipboardFormats, MakeData};
+use crate::file_clipboard::FileFormats;
 use crate::win::wide;
 
 pub const CF_TEXT_W: u32 = CF_UNICODETEXT as u32;
@@ -116,24 +114,27 @@ impl Drop for OpenGuard {
 }
 
 /// What a read of the guest clipboard gives.
+/// Data made from the guest clipboard, off the desktop thread.
+pub type MakeData = Box<dyn FnOnce() -> proto::Result<Vec<u8>> + Send>;
+
 pub(crate) enum Content {
     Data(String, Vec<u8>),
-    /// Data a feature makes off the desktop thread.
+    /// Data made off the desktop thread: the file list.
     Deferred(String, MakeData),
 }
 
 /// Reads the clipboard in the first of `mimes` that is available.
-/// The features' formats come first; `serial` is the guest clipboard's.
+/// The file list comes first; `serial` is the guest clipboard's.
 pub(crate) fn read(
     hwnd: HWND,
     mimes: &[String],
     png: u32,
-    formats: &[Arc<dyn ClipboardFormats>],
+    files: Option<&FileFormats>,
     serial: u32,
 ) -> Result<Content, String> {
     let _guard = OpenGuard::open(hwnd).ok_or("clipboard busy")?;
     for m in mimes {
-        if let Some(res) = formats.iter().find_map(|f| f.read(m, serial)) {
+        if let Some(res) = files.and_then(|f| f.read(m, serial)) {
             match res {
                 Ok(make) => return Ok(Content::Deferred(m.clone(), make)),
                 Err(e) => {
