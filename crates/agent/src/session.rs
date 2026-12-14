@@ -205,6 +205,7 @@ fn handle_notify(n: Notify, conn: Option<Connection>, shared: &Arc<Shared>) {
                 let _ = reply.send(res);
             });
         }
+        Notify::ClipboardCheck => shared.desktop.send(Cmd::ClipboardChanged),
         Notify::SessionLocked(locked) => {
             tracing::info!(locked, "session lock state");
             shared.locked.store(locked, Ordering::Relaxed);

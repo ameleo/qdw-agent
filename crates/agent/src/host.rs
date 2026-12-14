@@ -38,6 +38,12 @@ impl Host {
         Self { tx }
     }
 
+    /// The guest clipboard changed in a way the desktop thread does not see
+    /// (the clipboard helper's report): it reads the clipboard again.
+    pub fn clipboard_changed(&self) {
+        let _ = self.tx.send(Notify::ClipboardCheck);
+    }
+
     /// Starts a call to the host: `call` runs on the session task with the
     /// connection of the moment, within [`HOST_CALL_TIMEOUT`]. `what`
     /// names the call in the logs. Never blocks; the answer comes on the

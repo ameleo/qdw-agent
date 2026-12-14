@@ -4,7 +4,9 @@
 //! it. It adds the [`mime::FILE_LIST`] type to `Clipboard1`.
 //!
 //! * Guest to host: a copy of files (`CF_HDROP`, from Explorer) is
-//!   announced as [`mime::FILE_LIST`]. When the host asks for it, the file
+//!   announced as [`mime::FILE_LIST`]. Windows hides it from the session
+//!   agent (SYSTEM), so the clipboard helper, running as the user, watches
+//!   the clipboard and reports it ([`watch`]). When the host asks for it, the file
 //!   list is built as the user ([`filelist`]), and the host reads the files
 //!   through `FileClipboard1`.
 //! * Host to guest: when the host's clipboard holds a file list, the
@@ -17,14 +19,13 @@ mod call;
 pub mod filelist;
 pub mod helper;
 mod olecb;
+mod watch;
 
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use proto::{AGENT_PATH, Error, Result, iface, mime};
-use windows_sys::Win32::System::DataExchange::IsClipboardFormatAvailable;
-use windows_sys::Win32::System::Ole::CF_HDROP;
 use zbus::connection::Builder;
 
 use crate::clipboard::MakeData;
@@ -32,8 +33,6 @@ use crate::feature::Feature;
 use crate::host::Host;
 use filelist::GuestFiles;
 use olecb::OleCmd;
-
-const CF_HDROP_U: u32 = CF_HDROP as u32;
 
 struct State {
     /// Guest file lists the host may read (file copy in the guest).
@@ -81,6 +80,20 @@ impl Feature for FileClipboard {
     fn stop(&self) {
         self.reset();
     }
+
+    /// A user is logged on: the clipboard helper runs, to see the guest's
+    /// copies of files.
+    fn session_locked(&self, locked: bool) {
+        if locked {
+            return;
+        }
+        let state = self.0.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = state.helper.ensure() {
+                tracing::warn!("cannot start the clipboard helper (no file copy and paste): {e}");
+            }
+        });
+    }
 }
 
 impl State {
@@ -106,10 +119,10 @@ impl State {
 pub struct FileFormats(Arc<State>);
 
 impl FileFormats {
-    /// The file list type, when the guest clipboard holds files. The
-    /// clipboard is not open: `IsClipboardFormatAvailable` tells.
+    /// The file list type, when the guest clipboard holds files, as the
+    /// clipboard helper last reported it.
     pub fn guest_mimes(&self) -> Vec<String> {
-        if unsafe { IsClipboardFormatAvailable(CF_HDROP_U) } != 0 {
+        if self.0.helper.guest_hdrop().is_some() {
             vec![mime::FILE_LIST.to_string()]
         } else {
             Vec::new()
@@ -134,15 +147,12 @@ impl FileFormats {
         mime_type: &str,
         serial: u32,
     ) -> Option<std::result::Result<MakeData, String>> {
-        if mime_type != mime::FILE_LIST || unsafe { IsClipboardFormatAvailable(CF_HDROP_U) } == 0 {
+        if mime_type != mime::FILE_LIST {
             return None;
         }
-        // The raw CF_HDROP now, on the desktop thread that has the
-        // clipboard open; the file list off it.
-        let raw = match crate::clipboard::read_global(CF_HDROP_U) {
-            Ok(raw) => raw,
-            Err(e) => return Some(Err(e)),
-        };
+        // The raw CF_HDROP that the clipboard helper reported for the
+        // clipboard as it is; the file list off it.
+        let raw = self.0.helper.guest_hdrop()?;
         let state = self.0.clone();
         Some(Ok(Box::new(move || state.file_list(serial, &raw))))
     }

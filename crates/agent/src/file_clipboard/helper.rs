@@ -12,7 +12,10 @@
 //! * session agent -> helper: `Offer`, `Clear`, and `Reply` to its host
 //!   calls;
 //! * helper -> session agent: `Call` (list, lock, unlock, file contents),
-//!   which the session agent makes to the host.
+//!   which the session agent makes to the host, and `Files`: after each
+//!   change of the clipboard, its sequence number and the raw `CF_HDROP` of
+//!   a copy of files, which the session agent does not see (see
+//!   [`super::watch`]).
 //!
 //! Frames: `len: u32 LE` (kind and payload), `kind: u8`, payload. The
 //! helper exits when the session agent closes the pipe.
@@ -31,6 +34,7 @@ use zbus::proxy::CacheProperties;
 
 use super::call::{HostCall, HostReply, ReplyTx, reply_channel};
 use super::olecb::{self, HostLink, OleCmd};
+use super::watch::{self, Report};
 use crate::host::Host;
 use crate::win::OwnedHandle;
 
@@ -38,6 +42,7 @@ const OFFER: u8 = 1;
 const CLEAR: u8 = 2;
 const CALL: u8 = 3;
 const REPLY: u8 = 4;
+const FILES: u8 = 5;
 /// Larger than any legitimate frame (file list, 4 MiB chunk).
 const MAX_FRAME: usize = 64 * 1024 * 1024;
 
@@ -197,6 +202,22 @@ fn decode_call(p: &[u8]) -> io::Result<(u32, HostCall)> {
     Ok((id, call))
 }
 
+fn encode_files(report: &Report) -> Vec<u8> {
+    let mut o = Out::default();
+    o.u32(report.0);
+    match &report.1 {
+        Some(raw) => o.u8(1).bytes(raw),
+        None => o.u8(0),
+    };
+    o.0
+}
+
+fn decode_files(p: &[u8]) -> io::Result<Report> {
+    let mut i = In(p);
+    let seq = i.u32()?;
+    Ok((seq, if i.u8()? == 1 { Some(i.bytes()?) } else { None }))
+}
+
 fn encode_reply(id: u32, reply: &HostReply) -> Vec<u8> {
     let mut o = Out::default();
     o.u32(id);
@@ -228,11 +249,13 @@ struct Child {
     pid: u32,
 }
 
-/// The helper process, started on the first offer (a user must be logged
-/// on) and again if it died.
+/// The helper process, started when a user is logged on, and again if it
+/// died.
 pub struct Helper {
     host: Arc<Host>,
     child: Mutex<Option<Child>>,
+    /// The helper's last report of the clipboard.
+    guest: Arc<Mutex<Option<Report>>>,
 }
 
 impl Helper {
@@ -240,7 +263,17 @@ impl Helper {
         Helper {
             host,
             child: Mutex::new(None),
+            guest: Arc::default(),
         }
+    }
+
+    /// The raw `CF_HDROP` of the guest's copy of files on the clipboard, as
+    /// the helper reported it: `None` when the clipboard changed since.
+    pub fn guest_hdrop(&self) -> Option<Vec<u8>> {
+        let guest = self.guest.lock().unwrap();
+        let (seq, raw) = guest.as_ref()?;
+        let now = unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
+        (*seq == now).then(|| raw.clone()).flatten()
     }
 
     /// The process id of the running helper.
@@ -290,9 +323,11 @@ impl Helper {
         let to_helper = Arc::new(Mutex::new(to_helper));
         let writer = to_helper.clone();
         let host = self.host.clone();
+        let guest = self.guest.clone();
+        *guest.lock().unwrap() = None;
         std::thread::Builder::new()
             .name("clipboard-helper-calls".into())
-            .spawn(move || relay_calls(from_helper, writer, host))?;
+            .spawn(move || relay_calls(from_helper, writer, host, guest))?;
         tracing::info!(pid, "clipboard helper started as the user");
         Ok(Child {
             to_helper,
@@ -308,7 +343,13 @@ fn alive(c: &Child) -> bool {
 
 /// Helper calls to the host: each one made on a thread of its own, the
 /// reply written back when it comes (several may be in flight: read-ahead).
-fn relay_calls(mut from_helper: File, to_helper: Arc<Mutex<File>>, host: Arc<Host>) {
+/// Its reports of the clipboard are kept in `guest`.
+fn relay_calls(
+    mut from_helper: File,
+    to_helper: Arc<Mutex<File>>,
+    host: Arc<Host>,
+    guest: Arc<Mutex<Option<Report>>>,
+) {
     loop {
         let (kind, payload) = match read_frame(&mut from_helper) {
             Ok(f) => f,
@@ -317,6 +358,25 @@ fn relay_calls(mut from_helper: File, to_helper: Arc<Mutex<File>>, host: Arc<Hos
                 return;
             }
         };
+        if kind == FILES {
+            match decode_files(&payload) {
+                Ok(report) => {
+                    tracing::debug!(
+                        seq = report.0,
+                        files = report.1.is_some(),
+                        "guest clipboard, seen by the helper"
+                    );
+                    let files = report.1.is_some();
+                    *guest.lock().unwrap() = Some(report);
+                    // Only files need it: the desktop thread sees the rest.
+                    if files {
+                        host.clipboard_changed();
+                    }
+                }
+                Err(e) => tracing::warn!("clipboard helper: {e}"),
+            }
+            continue;
+        }
         if kind != CALL {
             continue;
         }
@@ -504,6 +564,15 @@ impl Calls {
         }
         Ok(rx)
     }
+
+    /// Tells the session agent what the clipboard holds.
+    fn report(&self, report: &Report) {
+        let _ = write_frame(
+            &mut *self.to_service.lock().unwrap(),
+            FILES,
+            &encode_files(report),
+        );
+    }
 }
 
 /// `qdw-agent clipboard-helper`: runs the virtual file data object
@@ -519,6 +588,10 @@ pub fn run_helper() -> anyhow::Result<()> {
         pending: Mutex::new(HashMap::new()),
     });
     let ole = olecb::spawn(HostLink(calls.clone()))?;
+    {
+        let calls = calls.clone();
+        watch::spawn(move |report| calls.report(&report))?;
+    }
     tracing::info!("clipboard helper running");
     loop {
         let (kind, payload) = match read_frame(&mut from_service) {
@@ -585,6 +658,13 @@ mod tests {
             let (id, back) = decode_call(&p).unwrap();
             assert_eq!(id, n as u32);
             assert_eq!(format!("{back:?}"), format!("{c:?}"));
+        }
+        for report in [(42, Some(vec![1, 2, 3])), (43, None)] {
+            let mut wire = Vec::new();
+            write_frame(&mut wire, FILES, &encode_files(&report)).unwrap();
+            let (kind, p) = read_frame(&mut wire.as_slice()).unwrap();
+            assert_eq!(kind, FILES);
+            assert_eq!(decode_files(&p).unwrap(), report);
         }
         for reply in [Ok(("".to_string(), vec![1, 2, 3])), Err("no".to_string())] {
             let (id, back) = decode_reply(&encode_reply(5, &reply)).unwrap();

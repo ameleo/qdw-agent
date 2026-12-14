@@ -133,14 +133,16 @@ clipboard is not given out.
 Files are exchanged the MS-RDPECLIP way (`FileClipboard1`, `Host.FileClipboard1`), as the
 `FileGroupDescriptorW` type of `Clipboard1`:
 
-* A copy of files in the guest (`CF_HDROP`, from Explorer) is announced as a file list. The
-  agent builds the list, folders included, as the logged on user, when the host asks for it,
-  and serves the files' contents by ranges.
+* A copy of files in the guest (`CF_HDROP`, from Explorer) is announced as a file list. Windows
+  hides such a copy from the session agent, which runs as SYSTEM, so the clipboard helper (see
+  below), which runs as the logged on user while one is logged on, watches the clipboard and
+  reports each copy of files to the agent. The agent builds the list, folders included, as the
+  logged on user, when the host asks for it, and serves the files' contents by ranges.
 * A file list from the host becomes a data object of virtual files (`FileGroupDescriptorW` and
   `FileContents`), which Explorer pastes from. Explorer gives up on the contents of a data
-  object owned by another account, so the object lives in
-  `qdw-agent.exe clipboard-helper`, which the session agent starts as the logged on
-  user and talks to over two pipes. It reads ahead, so a large paste streams.
+  object owned by another account, so the object lives in `qdw-agent.exe clipboard-helper`,
+  which the session agent starts as the logged on user, as soon as one is logged on, and talks
+  to over two pipes. It reads ahead, so a large paste streams.
 
 
 ### Consent

@@ -16,6 +16,16 @@ This file lists the changes in each release. The builds are available on the
   before 0.6) for all users, with its virtual printers; the `CN=Ameleo` certificate stays
   trusted.
 
+### Fixed
+
+- A copy of files in the guest never reached the client: Windows hides it from the session
+  agent, which runs as SYSTEM and saw an empty clipboard. The clipboard helper, which runs as the
+  user, now starts as soon as a user is logged on, watches the clipboard, and reports each copy
+  of files to the agent, which announces the file list to the host.
+- A large message to the host, such as the file list of a large copy, was dropped: vioserial
+  refuses large writes, and the agent wrote each message at once. The dropped message broke the
+  D-Bus session and left the client's paste waiting. Messages now go in pieces of 64 KiB.
+
 ## 0.7.0 — 2026-12-10
 
 The agent no longer moves the pointer: the host drives its USB tablet, with a mouse filter

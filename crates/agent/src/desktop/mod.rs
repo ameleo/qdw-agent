@@ -85,6 +85,8 @@ pub enum Cmd {
     Reset,
     /// A D-Bus session is up: tell the host what the guest clipboard holds.
     Announce,
+    /// Read the guest clipboard again (see [`Notify::ClipboardCheck`]).
+    ClipboardChanged,
 }
 
 /// Events from the desktop thread.
@@ -97,6 +99,8 @@ pub enum Notify {
     /// The guest clipboard is empty.
     ClipboardReleased,
     SessionLocked(bool),
+    /// The clipboard helper saw the guest clipboard change: read it again.
+    ClipboardCheck,
     /// A call to the host (see [`Host::start`]), answered on `reply`.
     Call {
         what: String,
@@ -459,6 +463,7 @@ fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
                     d.announce_guest();
                 }
                 Cmd::Announce => d.announce_guest(),
+                Cmd::ClipboardChanged => d.clipboard_changed(),
             }
         }
     });
