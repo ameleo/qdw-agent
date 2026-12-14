@@ -3,7 +3,10 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.8.0 — 2026-12-14
+
+The client printers are removed, as the host now redirects them as IPP over USB devices: the
+agent no longer needs a Print Support App. A copy of files in the guest now reaches the client.
 
 ### Removed
 
