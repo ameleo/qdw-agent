@@ -42,6 +42,11 @@ const IOCTL_GET_INFORMATION: u32 = (0x22 << 16) | (0x800 << 2) | 2;
 /// Largest D-Bus message (spec limit).
 const MAX_MESSAGE: usize = 128 * 1024 * 1024;
 const READ_CHUNK: usize = 64 * 1024;
+/// The largest piece written at once: vioserial refuses larger writes.
+const WRITE_CHUNK: usize = 64 * 1024;
+/// How often and how long to wait when vioserial is out of buffers.
+const WRITE_BUSY_TRIES: u32 = 200;
+const WRITE_BUSY_WAIT: Duration = Duration::from_millis(10);
 const MONITOR_PERIOD: Duration = Duration::from_millis(200);
 /// Silence before a read that a new handshake in the middle of a message
 /// needs to be taken as one: a message is written at once, the rest of a
@@ -264,11 +269,14 @@ impl Port {
         let event = Event::new(true).expect("write event");
         while let Some((generation, data)) = out.blocking_recv() {
             let mut pos = 0;
+            let mut busy = 0;
             while pos < data.len() {
                 if generation != self.generation.load(Ordering::Acquire) {
                     break; // the session that queued this is gone
                 }
-                let chunk = &data[pos..];
+                // vioserial refuses a large write (ERROR_NO_SYSTEM_RESOURCES):
+                // a large message goes in pieces.
+                let chunk = &data[pos..data.len().min(pos + WRITE_CHUNK)];
                 match self.overlapped(&event, |ov| unsafe {
                     WriteFile(
                         self.handle.raw(),
@@ -278,8 +286,21 @@ impl Port {
                         ov,
                     )
                 }) {
-                    Ok(n) => pos += n as usize,
+                    Ok(n) => {
+                        pos += n as usize;
+                        busy = 0;
+                    }
+                    // Out of buffers for a moment: the same piece again.
+                    Err(e)
+                        if e.raw_os_error() == Some(ERROR_NO_SYSTEM_RESOURCES as i32)
+                            && busy < WRITE_BUSY_TRIES =>
+                    {
+                        busy += 1;
+                        std::thread::sleep(WRITE_BUSY_WAIT);
+                    }
                     Err(e) => {
+                        // A message cut short breaks the D-Bus stream: the
+                        // host starts a new session.
                         if e.raw_os_error() != Some(ERROR_OPERATION_ABORTED as i32) {
                             tracing::warn!("virtio-serial write failed: {e}");
                         }
