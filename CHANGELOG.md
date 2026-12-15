@@ -14,6 +14,8 @@ This file lists the changes in each release. The builds are available on the
   `HKLM\SOFTWARE\qdw-agent`; the effects were never written to the user's profile, so they end
   with the session. The agent still sets font smoothing to grayscale in each session, for the
   video encoding.
+- The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
+  which removes `Printer1`, `FileTransfer1` and `Display1`.
 
 ## 0.8.0 — 2026-12-14
 
