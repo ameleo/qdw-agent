@@ -27,8 +27,6 @@ mod feature;
 #[cfg(windows)]
 mod file_clipboard;
 #[cfg(windows)]
-mod filexfer;
-#[cfg(windows)]
 mod host;
 #[cfg(windows)]
 mod ifaces;

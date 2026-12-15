@@ -3,7 +3,7 @@
 //! Acting on behalf of the user logged on in our session.
 //!
 //! The session agent runs as SYSTEM inside the user session. Anything that
-//! must land in the user profile (HKCU, Downloads folder, Explorer windows)
+//! must land in the user profile (file lists, the clipboard helper)
 //! goes through the user token.
 
 use std::io;

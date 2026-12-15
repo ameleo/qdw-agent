@@ -3,6 +3,20 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
+## Unreleased
+
+### Removed
+
+- **File transfer** (`FileTransfer1`): no host sends files that way; files go through the
+  clipboard (`FileClipboard1`).
+- **Display effects** (`Display1`): no host asks the agent to turn off the wallpaper, font
+  smoothing or animations. `install` and `uninstall` remove the key where they were saved,
+  `HKLM\SOFTWARE\qdw-agent`; the effects were never written to the user's profile, so they end
+  with the session. The agent still sets font smoothing to grayscale in each session, for the
+  video encoding.
+- The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
+  which removes `Printer1`, `FileTransfer1` and `Display1`.
+
 ## 0.8.0 — 2026-12-14
 
 The client printers are removed, as the host now redirects them as IPP over USB devices: the

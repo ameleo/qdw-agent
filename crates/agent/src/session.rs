@@ -19,9 +19,8 @@ use crate::desktop::Cmd;
 use crate::desktop::{self, Notify};
 use crate::feature::Feature;
 use crate::file_clipboard::FileClipboard;
-use crate::filexfer::FileTransfer;
 use crate::host::{HOST_CALL_TIMEOUT, Host};
-use crate::ifaces::{AgentIface, ClipboardIface, DisplayIface, Shared};
+use crate::ifaces::{AgentIface, ClipboardIface, Shared};
 
 struct Session {
     generation: u64,
@@ -34,10 +33,7 @@ pub async fn run() -> Result<()> {
     let locked = Arc::new(AtomicBool::new(false));
     let file_clipboard = FileClipboard::new(Host::new(notify_tx.clone()), locked.clone());
     let files = file_clipboard.formats();
-    let mut features: Vec<Arc<dyn Feature>> = vec![
-        Arc::new(FileTransfer::new(locked.clone())),
-        Arc::new(file_clipboard),
-    ];
+    let mut features: Vec<Arc<dyn Feature>> = vec![Arc::new(file_clipboard)];
     match Consent::new(locked.clone()) {
         Ok(c) => features.push(Arc::new(c)),
         Err(e) => tracing::warn!("nobody may view or control the session: {e}"),
@@ -139,8 +135,7 @@ async fn build(split: transport::Split, shared: Arc<Shared>) -> zbus::Result<Con
         .p2p()
         .auth_mechanism(AuthMechanism::Anonymous)
         .serve_at(AGENT_PATH, AgentIface(shared.clone()))
-        .serve_at(AGENT_PATH, ClipboardIface(shared.clone()))
-        .serve_at(AGENT_PATH, DisplayIface(shared.clone()));
+        .serve_at(AGENT_PATH, ClipboardIface(shared.clone()));
     for f in &shared.features {
         builder = f.serve(builder)?;
     }
@@ -242,7 +237,7 @@ mod tests {
     async fn p2p_session_over_framed_stream() {
         let (notify_tx, _notify_rx) = mpsc::unbounded_channel();
         let locked = Arc::new(AtomicBool::new(false));
-        let features: Vec<Arc<dyn Feature>> = vec![Arc::new(FileTransfer::new(locked.clone()))];
+        let features: Vec<Arc<dyn Feature>> = Vec::new();
         let shared = Shared::new(desktop::spawn(notify_tx, None).unwrap(), locked, features);
 
         let (g_out_tx, mut g_out_rx) = mpsc::channel(64);
@@ -286,12 +281,7 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(agent.version().await.unwrap(), env!("CARGO_PKG_VERSION"));
-        let channels = vec![
-            proto::iface::CLIPBOARD,
-            proto::iface::DISPLAY,
-            proto::iface::FILE_TRANSFER,
-        ];
-        assert_eq!(agent.channels().await.unwrap(), channels);
+        assert_eq!(agent.channels().await.unwrap(), [proto::iface::CLIPBOARD]);
 
         let cb = proto::ClipboardProxy::builder(&client)
             .cache_properties(zbus::proxy::CacheProperties::No)
@@ -300,13 +290,5 @@ mod tests {
             .unwrap();
         cb.set_max_size(4096).await.unwrap();
         assert_eq!(cb.max_size().await.unwrap(), 4096);
-
-        let ft = proto::FileTransferProxy::builder(&client)
-            .cache_properties(zbus::proxy::CacheProperties::No)
-            .build()
-            .await
-            .unwrap();
-        let err = ft.write(42, vec![0; 10]).await.unwrap_err();
-        assert!(err.to_string().contains("NotFound"), "{err}");
     }
 }
