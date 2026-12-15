@@ -3,7 +3,10 @@
 This file lists the changes in each release. The builds are available on the
 [releases page](https://github.com/ameleo/qdw-agent-win/releases).
 
-## Unreleased
+## 0.9.0 — 2026-12-15
+
+The file transfer and the display effects are removed, as no host uses them: files go through
+the clipboard. The agent now serves the clipboard only.
 
 ### Removed
 
