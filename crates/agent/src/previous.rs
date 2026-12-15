@@ -7,8 +7,11 @@
 //!   a Print Support App package: `Ameleo.QdwAgent.Printers`, and before 0.6
 //!   `Ameleo.DisplayAgent.Printers`. The packages go for all users, with
 //!   their virtual printers.
-//! - Before 0.6, the agent was `ameleo-display-agent`: its service and its
-//!   registry key, whose saved display effects move to the new key.
+//! - Before 0.9, the agent applied the display effects the host asked for
+//!   (`Display1`), saved in its registry key, `HKLM\SOFTWARE\qdw-agent`, and
+//!   before 0.6 `HKLM\SOFTWARE\ameleo-display-agent`. The keys go; the
+//!   effects were never written to the user's profile.
+//! - Before 0.6, the agent was `ameleo-display-agent`: its service.
 //! - Before 0.5, the agent made the client cameras itself: the registration
 //!   of their media source, `vcam_source.dll` (HKLM CLSIDs, as `regsvr32`
 //!   made them), and the AppContainer profile of their decoder.
@@ -22,10 +25,7 @@ use windows_core::HSTRING;
 
 use windows_sys::Win32::Foundation::ERROR_SERVICE_DOES_NOT_EXIST;
 use windows_sys::Win32::Security::Isolation::DeleteAppContainerProfile;
-use windows_sys::Win32::System::Registry::{
-    HKEY, HKEY_LOCAL_MACHINE, KEY_READ, RRF_RT_REG_DWORD, RegCloseKey, RegDeleteTreeW,
-    RegGetValueW, RegOpenKeyExW,
-};
+use windows_sys::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RegDeleteTreeW};
 use windows_sys::Win32::System::Services::{
     CloseServiceHandle, ControlService, DeleteService, OpenSCManagerW, OpenServiceW,
     QueryServiceStatus, SC_MANAGER_ALL_ACCESS, SERVICE_ALL_ACCESS, SERVICE_CONTROL_STOP,
@@ -36,8 +36,8 @@ use crate::win::wide;
 
 /// The agent's service before 0.6.
 const OLD_SERVICE: &str = "ameleo-display-agent";
-/// Its registry key, where the display effects to restore are saved.
-const OLD_REGISTRY_KEY: &str = r"SOFTWARE\ameleo-display-agent";
+/// The registry keys where the display effects were saved.
+const REGISTRY_KEYS: [&str; 2] = [r"SOFTWARE\ameleo-display-agent", r"SOFTWARE\qdw-agent"];
 /// The Print Support App packages of the client printers, the one before 0.6
 /// first.
 const PRINT_PACKAGE_FAMILIES: [&str; 2] = [
@@ -50,7 +50,9 @@ const STOP_TIMEOUT: Duration = Duration::from_secs(20);
 /// Removes what earlier versions left; says what it removed.
 pub fn remove() {
     remove_old_service();
-    move_display_settings();
+    for key in REGISTRY_KEYS {
+        unsafe { RegDeleteTreeW(HKEY_LOCAL_MACHINE, wide(key).as_ptr()) };
+    }
     for family in PRINT_PACKAGE_FAMILIES {
         match uninstall_package(family) {
             Ok(true) => println!("printer app of a previous version removed for all users"),
@@ -97,43 +99,6 @@ fn remove_old_service() {
         }
         CloseServiceHandle(svc);
         CloseServiceHandle(scm);
-    }
-}
-
-/// The display effects saved under the old key go to the new one, so that
-/// the agent still restores them; then the old key goes.
-fn move_display_settings() {
-    unsafe {
-        let mut key: HKEY = std::ptr::null_mut();
-        if RegOpenKeyExW(
-            HKEY_LOCAL_MACHINE,
-            wide(OLD_REGISTRY_KEY).as_ptr(),
-            0,
-            KEY_READ,
-            &mut key,
-        ) != 0
-        {
-            return;
-        }
-        let mut mask = 0u32;
-        let mut size = std::mem::size_of::<u32>() as u32;
-        let found = RegGetValueW(
-            key,
-            std::ptr::null(),
-            wide(crate::desktop::display_settings::MASK_VALUE).as_ptr(),
-            RRF_RT_REG_DWORD,
-            std::ptr::null_mut(),
-            (&mut mask as *mut u32).cast(),
-            &mut size,
-        ) == 0;
-        RegCloseKey(key);
-        let current = crate::desktop::display_settings::load();
-        if found && current.is_none() {
-            crate::desktop::display_settings::save(
-                crate::desktop::display_settings::Effects::from_mask(mask),
-            );
-        }
-        RegDeleteTreeW(HKEY_LOCAL_MACHINE, wide(OLD_REGISTRY_KEY).as_ptr());
     }
 }
 

@@ -5,8 +5,9 @@ the host and the agent talk over one virtio-serial port, with a peer-to-peer D-B
 and one versioned D-Bus interface per feature, as defined by
 [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
 
-It provides the clipboard (text, images and files), the file transfer to Downloads, the display
-effects, and the signed-in user's consent before someone views or controls the session.
+It provides the clipboard (text, images and files) and the signed-in user's consent before someone
+views or controls the session. It also sets font smoothing to grayscale in the user's session, as
+ClearType's colored fringes do not survive the video encoding.
 
 The agent does not move the pointer: the host drives a USB tablet, which works from boot, on the
 logon screen and without the agent. On several monitors, a mouse filter driver makes the tablet
@@ -42,10 +43,10 @@ The modules of `crates/agent/src`, by feature:
 |---|---|
 | `main`, `service`, `session`, `ifaces` | Entry points, the Windows service, the D-Bus session and its `Agent.*` interfaces |
 | `channel/` | The virtio-serial port and the D-Bus sessions on it |
-| `desktop/` | The desktop thread: the input desktop, the session state, the clipboard ownership and the display effects |
+| `desktop/` | The desktop thread: the input desktop, the session state, the clipboard ownership and the font smoothing |
 | `clipboard/` | The clipboard formats and their conversions |
 | `file_clipboard/` | The clipboard of files: file lists, the virtual file data object and its helper process |
-| `feature`, `filexfer` | The features with their own interfaces; files sent from the host and saved in Downloads |
+| `feature` | The features with their own interfaces |
 | `consent` | The user's consent: the request dialog, the corner panel and the band around the screens |
 | `host` | Calls from the agent's threads to the host, on the session task |
 | `previous` | What earlier versions left in the guest, which `install` and `uninstall` remove |
@@ -76,14 +77,17 @@ sc.exe start qdw-agent
 
 `install` and `uninstall` also remove what earlier versions left in the guest:
 
+* Before 0.9, the agent applied the display effects the host asked for (wallpaper, font
+  smoothing, animations), saved under `HKLM\SOFTWARE\qdw-agent`: the key goes. The effects were
+  never written to the user's profile, so they end with the session.
 * Before 0.8, the agent made the client printers, as virtual printers of a Print Support App:
   its package, `Ameleo.QdwAgent.Printers` (before 0.6 `Ameleo.DisplayAgent.Printers`), is
   removed for all users with its virtual printers. `qdw-agent-print.msix` and `.cer` may then be
   deleted; the `CN=Ameleo` certificate that `install` trusted stays in
   `LocalMachine\TrustedPeople`.
 * Before 0.6, the agent was `ameleo-display-agent.exe`. Its service, `ameleo-display-agent`, is
-  stopped and deleted (it holds the port), and the display effects saved under `HKLM\SOFTWARE\ameleo-display-agent` move to
-  `HKLM\SOFTWARE\qdw-agent`. The old files (`ameleo-display-agent.exe`, the old `.msix` and
+  stopped and deleted (it holds the port), and its registry key,
+  `HKLM\SOFTWARE\ameleo-display-agent`, goes. The old files (`ameleo-display-agent.exe`, the old `.msix` and
   `.cer`, `C:\ProgramData\ameleo-display-agent`) may then be deleted.
 * Before 0.5, the agent made the client cameras: the registration of the virtual camera source,
   `vcam_source.dll`, and the AppContainer profile of its decoder go. The DLL may then be deleted.
@@ -176,9 +180,9 @@ the temp directory.
 | No file copy and paste through the clipboard | Files and folders, both ways, the MS-RDPECLIP way (`FileClipboard1`) |
 | Host clipboard lost when the desktop switches | Announced again on the new desktop |
 | Maximum clipboard size | `Clipboard1.MaxSize` property |
-| Disabling wallpaper, font smoothing and animations, kept across reboots and applied again at logon | Same |
-| File transfer to Downloads, `name (n).ext`, disk space check, refused when locked, opens Explorer | Same, with flow control through method replies |
-| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the host clipboard, aborts the file transfers, and locks the session |
+| Disabling wallpaper, font smoothing and animations, kept across reboots and applied again at logon | Left out: no host asks for it; font smoothing goes to grayscale in every session |
+| File transfer to Downloads, `name (n).ext`, disk space check, refused when locked, opens Explorer | Left out: files go through the clipboard (`FileClipboard1`) |
+| Reset when the client disconnects | `Agent1.Reset()`, done implicitly on every new session; it releases the host clipboard and locks the session |
 | The service restarts the agent after a crash or a console change | Same |
 | Monitor configuration (`SetDisplayConfig`) | **Left out on purpose**: the layout belongs to the display driver |
 | Color depth | Left out (meaningless on a virtual GPU) |

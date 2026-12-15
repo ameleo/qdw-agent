@@ -4,7 +4,7 @@
 //!
 //! One thread owns a hidden window on the current input desktop. It owns
 //! the clipboard for the host (delayed rendering), listens for clipboard
-//! changes and session events, and applies desktop effects.
+//! changes and session events, and sets grayscale font smoothing.
 //!
 //! When the input desktop switches (logon screen, Ctrl+Alt+Del, UAC secure
 //! desktop), the window is destroyed, the thread moves to the new desktop
@@ -14,7 +14,7 @@
 //! The rest of the agent talks to this thread with [`Cmd`] and gets
 //! [`Notify`] back.
 
-pub mod display_settings;
+mod font_smoothing;
 
 use std::cell::RefCell;
 use std::sync::Arc;
@@ -52,7 +52,6 @@ use crate::clipboard;
 use crate::file_clipboard::FileFormats;
 use crate::host::{CallFn, Host, HostReply};
 use crate::win::{Event, from_wide, wide};
-use display_settings::Effects;
 
 const CLASS_NAME: &str = "AmeleoDisplayAgentDesktop";
 const RENDER_TIMEOUT: Duration = Duration::from_secs(5);
@@ -67,10 +66,7 @@ const WTS_SESSION_UNLOCK: usize = 8;
 /// Requests to the desktop thread.
 pub enum Cmd {
     /// The host owns the clipboard.
-    Grab {
-        serial: u32,
-        mimes: Vec<String>,
-    },
+    Grab { serial: u32, mimes: Vec<String> },
     /// The host gives the clipboard up.
     Release,
     /// Read the guest clipboard. The reply carries the guest clipboard
@@ -79,7 +75,6 @@ pub enum Cmd {
         mimes: Vec<String>,
         reply: oneshot::Sender<Result<(u32, clipboard::Content), String>>,
     },
-    SetEffects(Effects),
     /// New D-Bus session or remote client gone: forget host state and
     /// re-announce what the guest owns.
     Reset,
@@ -145,7 +140,6 @@ struct Desktop {
     png: u32,
     locked: bool,
     logon_pending: bool,
-    effects: Effects,
     notify: mpsc::UnboundedSender<Notify>,
     host: Host,
     /// The file list type of the clipboard (`None` in tests).
@@ -219,7 +213,6 @@ fn run(
         return;
     }
 
-    let effects = display_settings::load();
     let mut first = true;
     loop {
         let desktop_name = attach_input_desktop();
@@ -260,7 +253,6 @@ fn run(
                 png: clipboard::png_format(),
                 locked: on_logon_screen,
                 logon_pending: false,
-                effects: effects.unwrap_or_default(),
                 notify: notify.clone(),
                 host: Host::new(notify.clone()),
                 files: files.clone(),
@@ -274,15 +266,11 @@ fn run(
             if first {
                 let _ = d.notify.send(Notify::SessionLocked(d.locked));
             }
-            // Effects are per user session: apply once on the user desktop,
-            // and again after each logon.
+            // Font smoothing is per user session: set once on the user
+            // desktop, and again after each logon.
             if !on_logon_screen && (first || d.logon_pending) {
                 d.logon_pending = false;
-                if effects.is_some() {
-                    display_settings::apply(d.effects);
-                } else {
-                    display_settings::grayscale_font_smoothing();
-                }
+                font_smoothing::grayscale();
             }
             // Delayed formats died with the old window. What the file
             // clipboard put on the clipboard does not depend on our window.
@@ -452,11 +440,6 @@ fn process_commands(rx: &std_mpsc::Receiver<Cmd>) {
                         Err(e) => tracing::warn!(?mimes, "host read of the guest clipboard failed: {e}"),
                     }
                     let _ = reply.send(res.map(|c| (d.guest_serial, c)));
-                }
-                Cmd::SetEffects(e) => {
-                    d.effects = e;
-                    display_settings::save(e);
-                    display_settings::apply(e);
                 }
                 Cmd::Reset => {
                     d.host_release();
