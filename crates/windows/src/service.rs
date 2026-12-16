@@ -329,11 +329,12 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
         }
         let exe = std::env::current_exe()?;
         let app = wide(&exe);
-        // The session agent starts its own processes, such as the clipboard
-        // helper as the logged on user, outside of the MSIX package: inside
-        // it, Windows fails to create a process with another user's token
-        // (an access violation in CreateProcessAsUser). Nothing in the
-        // agent needs the package identity.
+        // The processes the session agent creates are out of the MSIX
+        // package: it starts a copy of itself there (package.rs), as in the
+        // package Windows fails to create a process with another user's
+        // token, such as the clipboard helper's (an access violation in
+        // CreateProcessAsUser). Nothing in the agent needs the package
+        // identity.
         let mut size = 0usize;
         InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size);
         // Pointer-aligned, as the list holds pointers.
