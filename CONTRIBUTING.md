@@ -39,8 +39,9 @@ in the qemu-dbus-webrtc repository, first.
 - Keep each pull request to one topic. Describe why the change is needed, what it does, and how
   it was tested.
 - Keep `cargo fmt`, `cargo clippy` and `cargo test` clean for the agent you change, on its own
-  system: `-p qdw-agent-windows` on Windows, `-p qdw-agent-linux` on Linux. Continuous
-  integration runs them for both.
+  system: `-p qdw-agent-windows` on Windows, `-p qdw-agent-linux` on Linux, with
+  `-p qdw-agent-common` when the shared crate changes. Continuous integration runs them for
+  both agents, and for the shared crate on both systems.
 - A change that both agents need, such as a new version of the D-Bus contract, goes to both in
   the same pull request.
 

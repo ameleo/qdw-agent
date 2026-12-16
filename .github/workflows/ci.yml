@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   rust:
-    # Each agent builds and runs its tests on its own system only.
+    # Each agent builds and runs its tests on its own system only; the shared
+    # crate, on both.
     strategy:
       fail-fast: false
       matrix:
@@ -32,6 +33,6 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy -p qdw-agent-${{ matrix.agent }} --all-targets --locked -- -D warnings
+        run: cargo clippy -p qdw-agent-${{ matrix.agent }} -p qdw-agent-common --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test -p qdw-agent-${{ matrix.agent }} --locked --no-fail-fast
+        run: cargo test -p qdw-agent-${{ matrix.agent }} -p qdw-agent-common --locked --no-fail-fast
