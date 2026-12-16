@@ -16,7 +16,17 @@ This file lists the changes in each release. The builds of both agents are avail
 - **The D-Bus contract comes from qemu-dbus-webrtc**, where `qdw-agent-protocol` now lives
   (`crates/agent-protocol`), pinned on the commit that moved it: the same code as its v0.8.0.
 
+### Windows agent
+
+- **MSIX package:** the release provides the agent as an MSIX package instead of a zip, signed
+  with an internal certificate, `CN=Ameleo`, which comes with it (`Ameleo.cer`) and must be
+  trusted in `LocalMachine\TrustedPeople`. The package registers the `qdw-agent` service, as
+  `qdw-agent.exe install` did, and needs Windows 10 version 2004 or later. Remove an agent
+  installed from the zip with its own `qdw-agent.exe uninstall` first.
+
 ### Linux agent
+
+- **Fedora 45:** the release provides the RPM for Fedora 45 only.
 
 - **Renamed `qdw-agent`, as on Windows:** the package, the program, its units
   (`qdw-agent.service`, `qdw-agent-session.service`), its udev rule, the socket

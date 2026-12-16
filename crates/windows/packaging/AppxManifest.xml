@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The MSIX package of the Windows agent. The release workflow fills in
+  @VERSION@ (the workspace version, with a fourth part 0) and signs the
+  package with the CN=Ameleo certificate; Publisher must be that
+  certificate's subject.
+
+  The agent runs as the qdw-agent service, LocalSystem, as `qdw-agent.exe
+  install` registers it: packagedServices and localSystemServices allow a
+  LocalSystem service in a package, runFullTrust a desktop program. Writes to
+  the file system (C:\ProgramData\qdw-agent) and to HKLM are not
+  virtualized (unvirtualizedResources), as for a service installed without a
+  package. Same layout as Microsoft's WSL package (msixinstaller/AppxManifest.in).
+-->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         xmlns:desktop6="http://schemas.microsoft.com/appx/manifest/desktop/windows10/6"
+         IgnorableNamespaces="uap rescap desktop6">
+
+  <Identity Name="Ameleo.QdwAgent" Publisher="CN=Ameleo" Version="@VERSION@" ProcessorArchitecture="x64"/>
+
+  <Properties>
+    <DisplayName>qdw-agent</DisplayName>
+    <PublisherDisplayName>Ameleo</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <desktop6:FileSystemWriteVirtualization>disabled</desktop6:FileSystemWriteVirtualization>
+    <desktop6:RegistryWriteVirtualization>disabled</desktop6:RegistryWriteVirtualization>
+  </Properties>
+
+  <!-- Packaged services need Windows 10 2004 (Build 19041). -->
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0"/>
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="QdwAgent" Executable="qdw-agent.exe" EntryPoint="Windows.FullTrustApplication">
+      <!-- No Start menu entry: the agent is a service. -->
+      <uap:VisualElements
+        DisplayName="qdw-agent"
+        Description="Guest agent for QEMU -display dbus: clipboard and consent"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        AppListEntry="none"/>
+      <Extensions>
+        <desktop6:Extension Category="windows.service" Executable="qdw-agent.exe" EntryPoint="Windows.FullTrustApplication">
+          <desktop6:Service Name="qdw-agent" StartupType="auto" StartAccount="localSystem" Arguments="service"/>
+        </desktop6:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust"/>
+    <rescap:Capability Name="unvirtualizedResources"/>
+    <rescap:Capability Name="packagedServices"/>
+    <rescap:Capability Name="localSystemServices"/>
+  </Capabilities>
+</Package>

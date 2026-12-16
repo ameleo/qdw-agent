@@ -13,7 +13,7 @@ The agent does not move the pointer: the host drives a USB tablet, which works f
 logon screen and without the agent. On several monitors, a mouse filter driver makes the tablet
 cover the whole virtual desktop.
 
-It runs on Windows 10 (version 1703 or later) and Windows 11. The client cameras and printers are
+It runs on Windows 10 and Windows 11; its package needs Windows 10 version 2004 or later. The client cameras and printers are
 not the agent's: the host redirects them as USB devices, a webcam and an IPP over USB printer,
 which Windows drives with its own drivers.
 
@@ -61,19 +61,41 @@ $env:RUSTFLAGS = '-C target-feature=+crt-static'
 cargo build --release -p qdw-agent-windows --target-dir target\static
 ```
 
-With the static C runtime, nothing else needs to be installed in the guest. Each release on the
-[releases page](https://github.com/ameleo/qdw-agent/releases) provides the
-agent, already built, in a zip.
+With the static C runtime, nothing else needs to be installed in the guest.
+`packaging\msix.ps1` packs it into an MSIX package, and signs it when given a certificate; the
+release workflow signs it with the `CN=Ameleo` certificate.
 
 ## Installing in the guest
 
-From an elevated prompt (in PowerShell, type `sc.exe`, because `sc` is an alias of
-`Set-Content`):
+Each release on the [releases page](https://github.com/ameleo/qdw-agent/releases) provides
+`qdw-agent-<version>-x64.msix`, signed with the `CN=Ameleo` certificate, and that certificate,
+`Ameleo.cer`. Windows installs the package once the certificate is trusted on the machine, in
+`LocalMachine\TrustedPeople`, which holds for all its users. The package needs Windows 10
+version 2004 or later and an administrator. From an elevated PowerShell:
+
+```powershell
+Import-Certificate -FilePath Ameleo.cer -CertStoreLocation Cert:\LocalMachine\TrustedPeople
+Add-AppxPackage qdw-agent-<version>-x64.msix
+```
+
+The package registers the `qdw-agent` service, which runs as LocalSystem and starts with
+Windows; if it is not running after the installation, `Start-Service qdw-agent` starts it. A
+newer package installs over it the same way, and
+`Get-AppxPackage Ameleo.QdwAgent | Remove-AppxPackage` removes it.
+
+### From an agent installed with `install`
+
+Up to 0.9 the agent came in a zip, and `qdw-agent.exe install` registered its service. That
+service has the package's name: remove it first, with the version that installed it, from an
+elevated prompt (in PowerShell, type `sc.exe`, because `sc` is an alias of `Set-Content`):
 
 ```
-qdw-agent.exe install
-sc.exe start qdw-agent
+sc.exe stop qdw-agent
+qdw-agent.exe uninstall
 ```
+
+`install` and `uninstall` remain, to run a build of the agent without a package (Windows 10
+version 1703 or later).
 
 `install` and `uninstall` also remove what earlier versions left in the guest:
 
@@ -190,7 +212,8 @@ the temp directory.
 
 ## Not supported yet
 
-* An installer (MSI) and code signing.
+* A certificate from a public certification authority: the package is signed with an
+  internal one, `CN=Ameleo`, which each machine must trust.
 
 ## License
 
