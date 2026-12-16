@@ -3,7 +3,10 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
-## Unreleased
+## 0.10.2 — 2026-12-16
+
+Windows clipboard helper fixes; the Linux agent is unchanged.
+For qemu-dbus-webrtc 0.8.0 or later.
 
 ### Fixed
 
