@@ -12,7 +12,7 @@ use std::sync::mpsc as std_mpsc;
 use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, bail};
-use windows_sys::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
+use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
 use windows_sys::Win32::Security::{
     DuplicateTokenEx, SecurityIdentification, SetTokenInformation, TOKEN_ALL_ACCESS, TokenPrimary,
     TokenSessionId,
@@ -31,9 +31,9 @@ use windows_sys::Win32::System::Services::{
     SERVICE_TABLE_ENTRYW, SERVICE_WIN32_OWN_PROCESS, SetServiceStatus, StartServiceCtrlDispatcherW,
 };
 use windows_sys::Win32::System::Threading::{
-    CREATE_NO_WINDOW, CreateEventW, CreateProcessAsUserW, GetCurrentProcess, OpenEventW,
-    OpenProcessToken, PROCESS_INFORMATION, STARTUPINFOW, TerminateProcess, WaitForMultipleObjects,
-    WaitForSingleObject,
+    CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, CreateEventW, CreateProcessAsUserW,
+    GetCurrentProcess, OpenEventW, OpenProcessToken, PROCESS_INFORMATION, STARTUPINFOW,
+    TerminateProcess, WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows_sys::core::PWSTR;
 
@@ -271,7 +271,7 @@ impl Supervisor {
                 self.agent = Some(h);
             }
             Err(e) => tracing::warn!(
-                "cannot start the session agent in session {}: {e}",
+                "cannot start the session agent in session {}: {e:#}",
                 self.session
             ),
         }
@@ -292,11 +292,11 @@ impl Supervisor {
 }
 
 /// Starts `<exe> session` as SYSTEM in `session`.
-fn launch_in_session(session: u32) -> std::io::Result<OwnedHandle> {
+fn launch_in_session(session: u32) -> Result<OwnedHandle> {
     unsafe {
         let mut own: HANDLE = std::ptr::null_mut();
         if OpenProcessToken(GetCurrentProcess(), TOKEN_ALL_ACCESS, &mut own) == 0 {
-            return Err(std::io::Error::last_os_error());
+            return Err(std::io::Error::last_os_error()).context("OpenProcessToken");
         }
         let own = OwnedHandle(own);
         let mut dup: HANDLE = std::ptr::null_mut();
@@ -309,7 +309,7 @@ fn launch_in_session(session: u32) -> std::io::Result<OwnedHandle> {
             &mut dup,
         ) == 0
         {
-            return Err(std::io::Error::last_os_error());
+            return Err(std::io::Error::last_os_error()).context("DuplicateTokenEx");
         }
         let dup = OwnedHandle(dup);
         if SetTokenInformation(
@@ -319,34 +319,49 @@ fn launch_in_session(session: u32) -> std::io::Result<OwnedHandle> {
             4,
         ) == 0
         {
-            return Err(std::io::Error::last_os_error());
+            return Err(std::io::Error::last_os_error())
+                .context("SetTokenInformation(TokenSessionId)");
         }
         let exe = std::env::current_exe()?;
         let app = wide(&exe);
-        let mut cmd = wide(format!("\"{}\" session", exe.display()));
-        let mut desktop = wide(r"winsta0\default");
-        let mut si: STARTUPINFOW = std::mem::zeroed();
-        si.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
-        si.lpDesktop = desktop.as_mut_ptr();
-        let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
-        if CreateProcessAsUserW(
-            dup.raw(),
-            app.as_ptr(),
-            cmd.as_mut_ptr(),
-            std::ptr::null(),
-            std::ptr::null(),
-            0,
-            CREATE_NO_WINDOW,
-            std::ptr::null(),
-            std::ptr::null(),
-            &si,
-            &mut pi,
-        ) == 0
-        {
-            return Err(std::io::Error::last_os_error());
+        let create = |flags: u32| -> std::io::Result<OwnedHandle> {
+            let mut cmd = wide(format!("\"{}\" session", exe.display()));
+            let mut desktop = wide(r"winsta0\default");
+            let mut si: STARTUPINFOW = std::mem::zeroed();
+            si.cb = size_of::<STARTUPINFOW>() as u32;
+            si.lpDesktop = desktop.as_mut_ptr();
+            let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
+            if CreateProcessAsUserW(
+                dup.raw(),
+                app.as_ptr(),
+                cmd.as_mut_ptr(),
+                std::ptr::null(),
+                std::ptr::null(),
+                0,
+                flags,
+                std::ptr::null(),
+                std::ptr::null(),
+                &si,
+                &mut pi,
+            ) == 0
+            {
+                return Err(std::io::Error::last_os_error());
+            }
+            drop(OwnedHandle(pi.hThread));
+            Ok(OwnedHandle(pi.hProcess))
+        };
+        match create(CREATE_NO_WINDOW) {
+            // A process of a job cannot create one in another session: the
+            // service of the MSIX package runs in the package's job, in
+            // session 0. Its session agent leaves the job, as the service of
+            // a plain installation was never in one.
+            Err(e) if e.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {
+                tracing::info!("CreateProcessAsUser denied ({e}), retrying out of the job");
+                create(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB)
+                    .context("CreateProcessAsUser with CREATE_BREAKAWAY_FROM_JOB")
+            }
+            r => r.context("CreateProcessAsUser"),
         }
-        drop(OwnedHandle(pi.hThread));
-        Ok(OwnedHandle(pi.hProcess))
     }
 }
 

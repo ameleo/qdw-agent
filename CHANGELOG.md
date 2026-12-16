@@ -21,7 +21,9 @@ This file lists the changes in each release. The builds of both agents are avail
 - **MSIX package:** the release provides the agent as an MSIX package instead of a zip, signed
   with an internal certificate, `CN=Ameleo`, which comes with it (`Ameleo.cer`) and must be
   trusted in `LocalMachine\TrustedPeople`. The package registers the `qdw-agent` service, as
-  `qdw-agent.exe install` did, and needs Windows 10 version 2004 or later. Remove an agent
+  `qdw-agent.exe install` did, and needs Windows 10 version 2004 or later. Files go through
+  the clipboard only if the Secondary Logon service is not disabled: the session agent starts
+  the clipboard helper through it. Remove an agent
   installed from the zip with its own `qdw-agent.exe uninstall` first.
 
 ### Linux agent

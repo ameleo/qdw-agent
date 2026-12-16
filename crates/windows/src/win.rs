@@ -44,6 +44,13 @@ impl OwnedHandle {
     pub fn raw(&self) -> HANDLE {
         self.0
     }
+
+    /// Gives up the handle without closing it.
+    pub fn into_raw(self) -> HANDLE {
+        let h = self.0;
+        std::mem::forget(self);
+        h
+    }
 }
 
 impl Drop for OwnedHandle {
