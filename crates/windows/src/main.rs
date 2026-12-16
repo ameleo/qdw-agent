@@ -31,8 +31,6 @@ mod host;
 #[cfg(windows)]
 mod ifaces;
 #[cfg(windows)]
-mod package;
-#[cfg(windows)]
 mod previous;
 #[cfg(windows)]
 mod service;
@@ -53,24 +51,7 @@ fn main() -> anyhow::Result<()> {
             let _log = init_logging("service", false);
             service::run_dispatcher()
         }
-        "session" => {
-            let out = std::env::args().nth(2).as_deref() == Some(package::OUT_OF_PACKAGE);
-            if !out && package::is_packaged() {
-                let _log = init_logging("session", false);
-                log_panics();
-                match package::run_session_out_of_package() {
-                    Ok(code) => {
-                        tracing::info!(code, "session agent out of the package exited");
-                        std::process::exit(code as i32)
-                    }
-                    Err(e) => {
-                        tracing::error!("cannot start the session agent out of the package: {e}");
-                        std::process::exit(1)
-                    }
-                }
-            }
-            run_session("session", false)
-        }
+        "session" => run_session("session", false),
         "console" => run_session("console", true),
         "clipboard-helper" => {
             let _log = init_logging("clipboard-helper", false);
@@ -194,10 +175,6 @@ fn run_session(role: &str, stderr: bool) -> anyhow::Result<()> {
     let _log = init_logging(role, stderr);
     log_panics();
     tracing::info!("qdw-agent {} starting ({role})", env!("CARGO_PKG_VERSION"));
-    if package::is_packaged() {
-        // The copy made by package.rs did not leave the package.
-        tracing::warn!("running in the MSIX package: the clipboard helper cannot start");
-    }
     // Physical pixels everywhere: the consent windows size themselves per monitor.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     service::watch_stop_event();

@@ -318,7 +318,11 @@ impl Helper {
     }
 
     fn start(&self) -> io::Result<Child> {
-        let (process, to_helper, from_helper) = spawn_as_user()?;
+        let (process, to_helper, from_helper) = if super::seclogon::is_packaged() {
+            super::seclogon::spawn()?
+        } else {
+            spawn_as_user()?
+        };
         let pid = unsafe { windows_sys::Win32::System::Threading::GetProcessId(process.raw()) };
         let to_helper = Arc::new(Mutex::new(to_helper));
         let writer = to_helper.clone();
@@ -582,9 +586,19 @@ impl Calls {
 /// for the session agent. Exits when the session agent closes the pipe.
 pub fn run_helper() -> anyhow::Result<()> {
     use windows_sys::Win32::System::Console::{GetStdHandle, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE};
-    let mut from_service =
-        unsafe { File::from_raw_handle(GetStdHandle(STD_INPUT_HANDLE) as RawHandle) };
-    let to_service = unsafe { File::from_raw_handle(GetStdHandle(STD_OUTPUT_HANDLE) as RawHandle) };
+    let mut args = std::env::args().skip(2);
+    let (mut from_service, to_service) = match (args.next(), args.next()) {
+        // Started from the MSIX package: named pipes (seclogon.rs).
+        (Some(arg), Some(name)) if arg == super::seclogon::PIPE_ARG => {
+            super::seclogon::open_pipes(&name)?
+        }
+        _ => unsafe {
+            (
+                File::from_raw_handle(GetStdHandle(STD_INPUT_HANDLE) as RawHandle),
+                File::from_raw_handle(GetStdHandle(STD_OUTPUT_HANDLE) as RawHandle),
+            )
+        },
+    };
     let calls = Arc::new(Calls {
         to_service: Mutex::new(to_service),
         next: AtomicU32::new(1),

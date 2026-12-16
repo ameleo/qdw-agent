@@ -19,6 +19,7 @@ mod call;
 pub mod filelist;
 pub mod helper;
 mod olecb;
+mod seclogon;
 mod watch;
 
 use std::sync::Arc;
