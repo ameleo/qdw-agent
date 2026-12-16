@@ -3,6 +3,18 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
+## 0.10.1 — 2026-12-16
+
+Windows package fix; the Linux agent is unchanged.
+For qemu-dbus-webrtc 0.8.0 or later.
+
+### Fixed
+
+- **Windows package removal no longer hangs:** removing the MSIX from Settings or with
+  `Remove-AppxPackage` while a user was logged on waited forever, for the clipboard helper,
+  which runs as that user outside the package's job. The helper now leaves when the package is
+  being removed or updated.
+
 ## 0.10.0 — 2026-12-16
 
 Both agents in one repository and one release: the Windows agent as a signed MSIX package,

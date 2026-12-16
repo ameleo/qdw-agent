@@ -31,6 +31,8 @@ mod host;
 #[cfg(windows)]
 mod ifaces;
 #[cfg(windows)]
+mod package;
+#[cfg(windows)]
 mod previous;
 #[cfg(windows)]
 mod service;

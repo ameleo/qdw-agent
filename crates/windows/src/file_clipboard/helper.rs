@@ -609,6 +609,10 @@ pub fn run_helper() -> anyhow::Result<()> {
         let calls = calls.clone();
         watch::spawn(move |report| calls.report(&report))?;
     }
+    // Windows waits for this process, the package's only one running as the
+    // user it is registered for, before it stops the service (see
+    // `crate::package`): leave at once.
+    crate::package::watch_removal(|| std::process::exit(0));
     tracing::info!("clipboard helper running");
     loop {
         let (kind, payload) = match read_frame(&mut from_service) {
