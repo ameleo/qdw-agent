@@ -4,10 +4,11 @@
 
 ## How it was tested
 
-<!-- Windows version, what was tried in the guest, the host side used. -->
+<!-- The agent and the guest (Windows version, or distribution and desktop), what was tried
+in the guest, the host side used. -->
 
 ## Checklist
 
 - [ ] Every commit is signed off (`git commit -s`).
-- [ ] `cargo fmt`, `cargo clippy` and `cargo test` pass.
+- [ ] `cargo fmt`, `cargo clippy` and `cargo test` pass for the agent changed (`-p`).
 - [ ] Substantial AI assistance, if any, is disclosed with an `Assisted-by:` trailer.

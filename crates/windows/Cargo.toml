@@ -1,5 +1,5 @@
 [package]
-name = "qdw-agent"
+name = "qdw-agent-windows"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

@@ -1,9 +1,9 @@
-# qdw-agent-win
+# Windows agent
 
 A Windows guest agent for QEMU `-display dbus`, written in Rust. It replaces spice-vdagent-win:
 the host and the agent talk over one virtio-serial port, with a peer-to-peer D-Bus session on it
 and one versioned D-Bus interface per feature, as defined by
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol).
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol).
 
 It provides the clipboard (text, images and files) and the signed-in user's consent before someone
 views or controls the session. It also sets font smoothing to grayscale in the user's session, as
@@ -35,9 +35,9 @@ port and the agent waits for one, retrying every 5 seconds.
 
 | Crate | Role |
 |---|---|
-| `crates/agent` | `qdw-agent.exe`: the Windows service and the session agent |
+| `crates/windows` | `qdw-agent.exe`: the Windows service and the session agent |
 
-The modules of `crates/agent/src`, by feature:
+The modules of `crates/windows/src`, by feature:
 
 | Module | Role |
 |---|---|
@@ -58,11 +58,11 @@ On Windows, with stable Rust:
 
 ```
 $env:RUSTFLAGS = '-C target-feature=+crt-static'
-cargo build --release -p qdw-agent --target-dir target\static
+cargo build --release -p qdw-agent-windows --target-dir target\static
 ```
 
 With the static C runtime, nothing else needs to be installed in the guest. Each release on the
-[releases page](https://github.com/ameleo/qdw-agent-win/releases) provides the
+[releases page](https://github.com/ameleo/qdw-agent/releases) provides the
 agent, already built, in a zip.
 
 ## Installing in the guest
@@ -121,7 +121,7 @@ Logging never blocks the agent: if the writer falls behind, lines are dropped.
 
 ## How the agent implements the protocol
 
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) documents the D-Bus
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol) documents the D-Bus
 interfaces for hosts. This section describes how this agent implements them in Windows.
 
 The agent follows the D-Bus framing on the stream and polls `HostConnected` on the port, because
@@ -166,7 +166,7 @@ Before someone views or controls the session, the host asks the signed-in user
   consent.
 
 The windows belong to the session agent (SYSTEM), so that User Interface Privilege Isolation
-keeps the user's programs from clicking them. `cargo test -p qdw-agent
+keeps the user's programs from clicking them. `cargo test -p qdw-agent-windows
 consent::tests::preview -- --ignored` shows them on the desktop and saves pictures of them in
 the temp directory.
 
@@ -195,6 +195,6 @@ the temp directory.
 ## License
 
 The agent is free software under the GNU General Public License, version 3 only; see
-[LICENSE](LICENSE). The D-Bus interfaces it implements,
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol), are under the MIT
+[LICENSE](../../LICENSE). The D-Bus interfaces it implements,
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol), are under the MIT
 or Apache-2.0 license, so that other hosts and agents can implement them.

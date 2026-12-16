@@ -1,10 +1,10 @@
 [package]
-name = "qdw-agent"
-version = "0.9.0"
-edition = "2024"
-license = "GPL-3.0-only"
+name = "qdw-agent-linux"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
 description = "Linux guest agent for QEMU -display dbus: peer-to-peer D-Bus over virtio-serial"
-repository = "https://github.com/ameleo/qdw-agent-linux"
 
 # The program keeps the name agents are installed under (their units, their files).
 [[bin]]
@@ -13,7 +13,7 @@ path = "src/main.rs"
 
 [dependencies]
 # The D-Bus contract, imported as `proto`.
-proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.8.0" }
+proto.workspace = true
 zbus = { version = "6", default-features = false, features = ["tokio", "p2p", "proxy", "service"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "process"] }
 anyhow = "1"

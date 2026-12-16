@@ -1,14 +1,27 @@
 # Changelog
 
-This file lists the changes in each release. The builds are available on the
-[releases page](https://github.com/ameleo/qdw-agent-win/releases).
+This file lists the changes in each release. The builds of both agents are available on the
+[releases page](https://github.com/ameleo/qdw-agent/releases).
 
-## 0.9.0 — 2026-12-15
+## Unreleased
+
+### Changed
+
+- **One repository for both agents:** the Windows agent (qdw-agent-win) and the Linux agent
+  (qdw-agent-linux) now live in this repository, as `crates/windows` and `crates/linux`, with
+  one version and one release that carries the Windows zip and the Fedora RPMs. The programs,
+  their names in the guest and the D-Bus interfaces do not change.
+
+## Windows agent, up to 0.9.0
+
+Released from [qdw-agent-win](https://github.com/ameleo/qdw-agent-win/releases).
+
+### 0.9.0 — 2026-12-15
 
 The file transfer and the display effects are removed, as no host uses them: files go through
 the clipboard. The agent now serves the clipboard only.
 
-### Removed
+#### Removed
 
 - **File transfer** (`FileTransfer1`): no host sends files that way; files go through the
   clipboard (`FileClipboard1`).
@@ -20,12 +33,12 @@ the clipboard. The agent now serves the clipboard only.
 - The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
   which removes `Printer1`, `FileTransfer1` and `Display1`.
 
-## 0.8.0 — 2026-12-14
+### 0.8.0 — 2026-12-14
 
 The client printers are removed, as the host now redirects them as IPP over USB devices: the
 agent no longer needs a Print Support App. A copy of files in the guest now reaches the client.
 
-### Removed
+#### Removed
 
 - **Client printers** (`Printer1`): the host now redirects the client's printers as IPP over USB
   devices, which Windows drives with its own IPP class driver, so the agent no longer makes
@@ -36,7 +49,7 @@ agent no longer needs a Print Support App. A copy of files in the guest now reac
   before 0.6) for all users, with its virtual printers; the `CN=Ameleo` certificate stays
   trusted.
 
-### Fixed
+#### Fixed
 
 - A copy of files in the guest never reached the client: Windows hides it from the session
   agent, which runs as SYSTEM and saw an empty clipboard. The clipboard helper, which runs as the
@@ -46,12 +59,12 @@ agent no longer needs a Print Support App. A copy of files in the guest now reac
   refuses large writes, and the agent wrote each message at once. The dropped message broke the
   D-Bus session and left the client's paste waiting. Messages now go in pieces of 64 KiB.
 
-## 0.7.0 — 2026-12-10
+### 0.7.0 — 2026-12-10
 
 The agent no longer moves the pointer: the host drives its USB tablet, with a mouse filter
 driver for several monitors.
 
-### Removed
+#### Removed
 
 - **Mouse:** the agent no longer serves `Mouse1` and no longer lists it in `Agent1.Channels`.
   The host drives the pointer with its USB tablet, which works from boot, on the logon screen
@@ -60,22 +73,22 @@ driver for several monitors.
 - The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.7.0,
   which removes `Mouse1`.
 
-## 0.6.1 — 2026-12-09
+### 0.6.1 — 2026-12-09
 
 windows-rs 0.101; no change to what the agent does.
 
-### Changed
+#### Changed
 
 - windows-rs 0.101 (`windows`, `windows-core`, `windows-collections`, `windows-sys`), the whole
   family at once.
 
-## 0.6.0 — 2026-12-09
+### 0.6.0 — 2026-12-09
 
 What is installed takes the name qdw-agent, like the repository: `qdw-agent.exe`, the
 `qdw-agent` service, and the Print Support App `qdw-agent-print.msix`, which must be of the same
 names. `install` removes an agent of a previous version.
 
-### Changed
+#### Changed
 
 - What is installed takes the name qdw-agent too: the program is `qdw-agent.exe`, the service
   `qdw-agent` ("QDW Agent"), the logs `C:\ProgramData\qdw-agent\qdw-agent-*.log`, the log filter
@@ -89,13 +102,13 @@ names. `install` removes an agent of a previous version.
   virtual printers, and moves the saved display effects to the new registry key. `uninstall`
   does the same.
 
-## 0.5.0 — 2026-12-09
+### 0.5.0 — 2026-12-09
 
 The client drives and cameras are removed: the drives for the guest's security, the cameras
 because the host now redirects them as USB devices. The repository and the crate are renamed. The
 release archive holds the agent alone.
 
-### Changed
+#### Changed
 
 - The repository is renamed `qdw-agent-win`, the crate `qdw-agent`, and the release archive
   `qdw-agent-win-<version>-x86_64-windows`. The D-Bus contract comes from
@@ -103,7 +116,7 @@ release archive holds the agent alone.
   ameleo-display-protocol. What is installed keeps its names: `ameleo-display-agent.exe`, its
   service, its print package and pipe.
 
-### Removed
+#### Removed
 
 - **Client drives** (`Drive1`): a client drive mounted in the guest gives every program of the
   session, and anything that runs in it, the client's files. The agent no longer serves `Drive1`
@@ -116,20 +129,20 @@ release archive holds the agent alone.
   `install` and `uninstall` remove what earlier versions registered: the media source's CLSIDs
   and the decoder's AppContainer profile; `vcam_source.dll` may then be deleted.
 
-## 0.4.2 — 2026-11-28
+### 0.4.2 — 2026-11-28
 
 Dependency updates; no change to the agent's own code.
 
-### Changed
+#### Changed
 
 - miniz_oxide 0.9, which compresses the documents of the client printers' jobs, and anyhow
   1.0.105.
 
-## 0.4.1 — 2026-11-28
+### 0.4.1 — 2026-11-28
 
 No change to the agent's code since 0.4.0, apart from its version: the documentation is completed.
 
-### Changed
+#### Changed
 
 - The README states what the client drives and printers need (Dokany 2; the Print Support App
   package, on Windows 11), that the release zip does not hold that package, and compares the
@@ -137,7 +150,7 @@ No change to the agent's code since 0.4.0, apart from its version: the documenta
 - zbus is no longer held on 6.5, which only the removed companion relay needed; the build still
   uses zbus 6.5.0.
 
-## 0.4.0 — 2026-11-28
+### 0.4.0 — 2026-11-28
 
 Client drives and printers are part of the agent, which no longer relays interfaces to a
 companion service. It implements
@@ -145,7 +158,7 @@ companion service. It implements
 The release archive holds the agent and the camera source; the Print Support App of the client
 printers (`ameleo-display-agent-print.msix`) is distributed apart.
 
-### Added
+#### Added
 
 - **Client drives** (`Drive1`, `Host.Drive1`): the client's redirected drives appear as guest
   drive letters, from `Z:` downwards, each a [Dokany](https://github.com/dokan-dev/dokany) 2 file
@@ -159,34 +172,34 @@ printers (`ameleo-display-agent-print.msix`) is distributed apart.
   with the client's PrintTicket. Its pipe accepts only the app's package installed under
   `WindowsApps`, not one registered from a folder in developer mode with the same family name.
 
-### Changed
+#### Changed
 
 - zbus 6, and [ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol)
   0.4.0. The D-Bus messages do not change: a host on zbus 5 still speaks to the agent.
 
-### Removed
+#### Removed
 
 - The companion service link: the agent no longer serves the
   `\\.\pipe\ameleo-display-agent-companion` pipe and no longer relays interfaces to another
   service. Version 0.4.0 of the protocol drops its `companion` module.
 
-### Security
+#### Security
 
 - `Agent1.Reset` locks the session each time a user is logged on, instead of trusting the
   agent's cached lock state: a stale state could leave the session open behind the client that
   went away.
 
-### Fixed
+#### Fixed
 
 - A late `Agent1.Reset` could act on the next client session. `Agent1` is now handled one call
   at a time: a reset is taken before any call that comes after it.
 
-## 0.3.0 — 2026-11-27
+### 0.3.0 — 2026-11-27
 
 The agent asks the signed-in user before someone views or controls the session. It implements
 [ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.2.
 
-### Added
+#### Added
 
 - **Consent** (`Consent1`, `Host.Consent1`): the host asks whether someone may see the session
   or control it, and the user answers in a Windows task dialog. The request defaults to no:
@@ -199,19 +212,19 @@ The agent asks the signed-in user before someone views or controls the session. 
 - The executable embeds an application manifest: Common Controls 6 and per-monitor DPI
   awareness.
 
-### Fixed
+#### Fixed
 
 - `SessionLocked` stayed false after `LockWorkStation`: the lock notification went to the window
   of the desktop being replaced. The lock state now follows Windows itself each time the input
   desktop switches, and a sign-out counts as locked.
 
-## 0.2.0 — 2026-11-15
+### 0.2.0 — 2026-11-15
 
 The clipboard now carries files and folders both ways, and the camera decoder runs in a sandbox
 instead of the SYSTEM session agent. Like 0.1.0, it implements
 [ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.1.
 
-### Added
+#### Added
 
 - **Clipboard of files:** files and folders copied in Explorer go to the client, and files
   copied on the client can be pasted in Explorer, the MS-RDPECLIP way (`FileClipboard1` and
@@ -220,7 +233,7 @@ instead of the SYSTEM session agent. Like 0.1.0, it implements
   that the session agent starts as the logged on user, because Explorer gives up on the
   contents of a data object owned by another account.
 
-### Security
+#### Security
 
 - **Camera decoding is sandboxed.** The H.264 stream of a client camera comes from the client
   unchanged, and the agent decoded it in its session process, which runs as SYSTEM: a crafted
@@ -237,13 +250,13 @@ instead of the SYSTEM session agent. Like 0.1.0, it implements
   replaced, at most once per second. The AppContainer profile is created under the agent's
   account and deleted when the agent stops.
 
-### Fixed
+#### Fixed
 
 - The session agent panicked when the service stopped, so the service had to kill it after a
   delay; the same panic hit pasting a clipboard format handled by a companion service. Both
   made a Tokio timer outside the runtime.
 
-## 0.1.0 — 2026-11-15
+### 0.1.0 — 2026-11-15
 
 The first release: a Windows guest agent for QEMU `-display dbus`, written in Rust, which
 replaces spice-vdagent-win and implements
@@ -268,3 +281,109 @@ Foundation, and the agent runs without them otherwise.
 
 The release archive contains the agent (`ameleo-display-agent.exe`) and the camera source
 (`vcam_source.dll`). There is no installer (MSI) yet, and no code signing by a public authority.
+
+## Linux agent, up to 0.9.0
+
+Released from [qdw-agent-linux](https://github.com/ameleo/qdw-agent-linux/releases).
+
+### 0.9.0 — 2026-12-15
+
+The agent now serves the clipboard and the user's consent only, as the Windows agent 0.9.0: the
+client printers come over usb-redir as IPP over USB printers, and the file transfer and the
+desktop effects are gone. Installing it removes what earlier versions made for them.
+
+- **Client printers removed:** the agent no longer serves `Printer1`, no longer makes CUPS queues
+  and no longer has a CUPS backend: the host now shows client printers to the guest as IPP over
+  USB printers over usb-redir, which CUPS drives itself. The package no longer requires CUPS or
+  Ghostscript. Installing this version deletes the queues and the backend of earlier versions.
+- **File transfer removed** (`FileTransfer1`): no host sends files to Downloads that way; files
+  go through the clipboard (`FileClipboard1`).
+- **Desktop effects removed** (`Display1`): no host turns off the wallpaper, font smoothing or
+  animations any more. When an earlier version turned one off, the session agent gives the
+  user's own setting back at its start; installing this version deletes the host's choice kept
+  in `/var/lib/ameleo-display-agent`.
+- **Protocol 0.8.0:** [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
+  which removes `Printer1`, `FileTransfer1` and `Display1`. The agent now serves the clipboard,
+  the file clipboard and the user's consent, as the Windows agent 0.9.0 does.
+- The quick-xml and zip dependencies go with the printers.
+
+### 0.7.0 — 2026-12-10
+
+The agent no longer moves the pointer: the host places it with QEMU's own tablet. The version
+follows the Windows agent 0.7.0, which made the same change.
+
+- **Mouse removed:** the agent no longer serves `Mouse1` nor creates a uinput pointer: the
+  pointer goes through QEMU's own input devices. The session agent no longer sends the monitor
+  layout to the daemon, and the agent no longer loads the `uinput` module. The evdev and drm
+  dependencies go with it.
+- **Protocol 0.7.0:** [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.7.0,
+  without `Camera1`, `Drive1` and `Mouse1`.
+- **Fedora 44 and 45:** each release has its RPMs for both.
+
+### 0.3.0 — 2026-12-09
+
+The client cameras and drives leave the agent: cameras now come through QEMU USB, and drives are
+dropped as too risky. The repository is renamed qdw-agent-linux.
+
+- **Renamed:** the repository is renamed `qdw-agent-linux` and the crate `qdw-agent`. The
+  D-Bus contract comes from [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol)
+  0.4.1, the renamed ameleo-display-protocol. What is installed keeps its names: the program
+  `ameleo-display-agent`, its package, its systemd units, its udev rules and its GNOME Shell
+  extension.
+- **Client cameras and drives removed:** the agent no longer serves `Camera1` and `Drive1`. A
+  client camera now reaches the guest as a QEMU USB device, which every app sees as a real
+  camera, without a virtual camera in the session. Client drives are dropped: giving the guest
+  the client's file systems was too great a risk. The PipeWire and OpenH264 dependencies and the
+  decoder's sandbox go with them; FUSE stays for host files pasted in the guest.
+- **Dependencies:** fuser 0.19, quick-xml 0.41 and drm 0.15.
+
+### 0.2.0 — 2026-12-05
+
+This release follows the Windows agent 0.4.2: protocol 0.4.0, the user's consent before someone
+else views or controls the session, and a sandbox for the client cameras' decoder.
+
+- **Protocol 0.4.0:** the agent moves to zbus 6 and ameleo-display-protocol 0.4.0, as the
+  Windows agent did.
+- **Client gone:** `Agent1.Reset` now returns only once the session agents dropped the host
+  session's state, and it locks the user's session even if it already seemed locked, so that a
+  stale state never leaves the session open behind a client that went away. `Agent1` calls are
+  handled one at a time, so no call overtakes a reset.
+- **Consent:** before someone else watches the session or takes control of it, the user in front
+  of the screen is asked, with a notification that defaults to no; while it lasts, a
+  notification says who sees or controls the session, with a way to stop it, and a border runs
+  around the screens (`fr.ameleo.Agent.Consent1`). The GNOME Shell extension draws the border
+  on GNOME, and now accepts GNOME 50.
+- **Camera decoder sandbox:** the H.264 stream of each client camera is decoded in its own
+  child process, which locks itself down before it reads the stream (Landlock, seccomp, no new
+  privileges, resource limits). The agent checks what it sends back, and replaces a decoder
+  that crashes or takes more than 2 seconds for a frame.
+
+### 0.1.0 — 2026-11-15
+
+The first release: a Linux guest agent for QEMU `-display dbus`, written in Rust, which replaces
+spice-vdagent and implements
+[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.0. It talks to
+the host over one virtio-serial port, with a peer-to-peer D-Bus session and one versioned D-Bus
+interface per feature. A system daemon owns the port and the pointer; a session agent in each
+Wayland session (GNOME, Plasma or wlroots) handles the user's desktop.
+
+- **Mouse:** absolute positioning on several monitors, with HiDPI and fractional scaling, five
+  buttons, both wheels and high resolution scrolling.
+- **Clipboard:** text and images (PNG and BMP), in both directions. On GNOME, the clipboard goes
+  through the agent's GNOME Shell extension.
+- **File clipboard:** files and folders in both directions, in the MS-RDPECLIP format. Host
+  files are read on demand through a FUSE file system, so nothing is copied in advance.
+- **Client cameras:** shown as PipeWire cameras of the user's session, with the client's
+  controls (brightness, focus, zoom...); the agent decodes the H.264 stream in the guest with
+  the system's OpenH264 library.
+- **Client drives:** mounted with FUSE in `~/client-drives`; every file operation goes to the
+  client as it happens.
+- **Client printers:** CUPS queues with the client driver's options; jobs go to the client
+  as OpenXPS, made with Ghostscript, with their PrintTicket.
+- **File transfer:** files sent from the client are saved in Downloads.
+- **Display effects:** wallpaper, font smoothing and animations can be turned off on request, on
+  GNOME and Plasma, and are restored afterwards.
+
+The release has an RPM for Fedora, which installs the agent with its systemd services, the udev
+rule that starts the daemon when the agent port appears, and the CUPS backend; `make deploy`
+installs the same from the sources.

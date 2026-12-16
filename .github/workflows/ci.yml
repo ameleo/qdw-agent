@@ -10,8 +10,17 @@ permissions:
 
 jobs:
   rust:
-    # The agent is a Windows program: it builds and its tests run on Windows only.
-    runs-on: windows-2025
+    # Each agent builds and runs its tests on its own system only.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - agent: windows
+            os: windows-2025
+          - agent: linux
+            os: ubuntu-24.04
+    name: rust (${{ matrix.agent }})
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -23,6 +32,6 @@ jobs:
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy -p qdw-agent-${{ matrix.agent }} --all-targets --locked -- -D warnings
       - name: Tests
-        run: cargo test --workspace --locked --no-fail-fast
+        run: cargo test -p qdw-agent-${{ matrix.agent }} --locked --no-fail-fast
