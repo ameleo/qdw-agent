@@ -1,0 +1,34 @@
+[package]
+name = "qdw-agent"
+version = "0.9.0"
+edition = "2024"
+license = "GPL-3.0-only"
+description = "Linux guest agent for QEMU -display dbus: peer-to-peer D-Bus over virtio-serial"
+repository = "https://github.com/ameleo/qdw-agent-linux"
+
+# The program keeps the name agents are installed under (their units, their files).
+[[bin]]
+name = "ameleo-display-agent"
+path = "src/main.rs"
+
+[dependencies]
+# The D-Bus contract, imported as `proto`.
+proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.8.0" }
+zbus = { version = "6", default-features = false, features = ["tokio", "p2p", "proxy", "service"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "process"] }
+anyhow = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+async-trait = "0.1"
+rustix = { version = "1", features = ["fs", "event", "pipe", "process", "termios"] }
+wayland-client = "0.31"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-protocols-wlr = { version = "0.3", features = ["client"] }
+image = { version = "0.25", default-features = false, features = ["png", "bmp", "jpeg"] }
+dirs = "7"
+fuser = { version = "0.19", default-features = false }
+futures-util = { version = "0.3", default-features = false }
+
+[dev-dependencies]
+# The live tests read the files pasted through FUSE.
+tokio = { version = "1", features = ["fs"] }
