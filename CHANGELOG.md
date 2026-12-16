@@ -3,14 +3,19 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
-## Unreleased
+## 0.10.0 — 2026-12-16
+
+Both agents in one repository and one release: the Windows agent as a signed MSIX package,
+the Linux agent renamed `qdw-agent` as an RPM for Fedora 45.
+For qemu-dbus-webrtc 0.8.0 or later, whose agent protocol is the same.
 
 ### Changed
 
 - **One repository for both agents:** the Windows agent (qdw-agent-win) and the Linux agent
   (qdw-agent-linux) now live in this repository, as `crates/windows` and `crates/linux`, with
   one version and one release that carries the Windows package and the Fedora RPMs. The D-Bus
-  interfaces do not change, nor does the Windows program; the Linux one is renamed (below).
+  interfaces do not change, nor does the name of the Windows program; the Linux one is
+  renamed (below).
 - **Shared code:** the D-Bus framing of the port, the zbus transport and the clipboard file
   lists, written twice until now, are one crate, `crates/common`, used by both agents.
 - **The D-Bus contract comes from qemu-dbus-webrtc**, where `qdw-agent-protocol` now lives
@@ -23,8 +28,8 @@ This file lists the changes in each release. The builds of both agents are avail
   trusted in `LocalMachine\TrustedPeople`. The package registers the `qdw-agent` service, as
   `qdw-agent.exe install` did, and needs Windows 10 version 2004 or later. Files go through
   the clipboard only if the Secondary Logon service is not disabled: the session agent starts
-  the clipboard helper through it. Remove an agent
-  installed from the zip with its own `qdw-agent.exe uninstall` first.
+  the clipboard helper through it. Remove an agent installed from the zip with its own
+  `qdw-agent.exe uninstall` first.
 
 ### Linux agent
 

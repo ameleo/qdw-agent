@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           qdw-agent
-Version:        0.9.0
+Version:        0.10.0
 Release:        1%{?dist}
 Summary:        Guest agent for QEMU -display dbus
 License:        GPL-3.0-only
@@ -87,6 +87,11 @@ udevadm trigger --action=add --subsystem-match=virtio-ports >/dev/null 2>&1 || :
 %{_datadir}/gnome-shell/extensions/qdw-agent@ameleo.fr/
 
 %changelog
+* Wed Dec 16 2026 Mickael Bourneuf - 0.10.0-1
+- Renamed qdw-agent; replaces ameleo-display-agent.
+- GNOME Shell extension renamed qdw-agent@ameleo.fr, renamed in enabled-extensions.
+- D-Bus contract from qemu-dbus-webrtc v0.8.1, the same as protocol 0.8.0.
+
 * Tue Dec 15 2026 Mickael Bourneuf - 0.9.0-1
 - Client printers, file transfer and desktop effects removed; protocol 0.8.0.
 - Removes the CUPS queues and backend of earlier versions.
