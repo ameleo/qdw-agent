@@ -10,7 +10,7 @@ Version:        0.9.0
 Release:        1%{?dist}
 Summary:        Guest agent for QEMU -display dbus (ameleo display protocol)
 License:        GPL-3.0-only
-URL:            https://github.com/ameleo/qdw-agent-linux
+URL:            https://github.com/ameleo/qdw-agent
 Source0:        %{name}-%{version}.tar.gz
 ExclusiveArch:  x86_64
 
@@ -33,10 +33,10 @@ files copied both ways and the user's consent.
 %autosetup
 
 %build
-make
+make -C crates/linux
 
 %install
-%make_install PREFIX=%{_prefix}
+%make_install -C crates/linux PREFIX=%{_prefix}
 
 %post
 %systemd_post ameleo-display-agent.service
@@ -69,7 +69,7 @@ udevadm control --reload >/dev/null 2>&1 || :
 
 %files
 %license LICENSE
-%doc README.md CHANGELOG.md
+%doc crates/linux/README.md CHANGELOG.md
 %{_bindir}/ameleo-display-agent
 %{_unitdir}/ameleo-display-agent.service
 %{_userunitdir}/ameleo-display-agent-session.service

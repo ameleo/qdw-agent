@@ -18,7 +18,7 @@ every pull request rejects commits without it. No contributor license agreement 
 
 ## License of contributions
 
-The agent is distributed under the GNU General Public License, version 3 only, and
+The agents are distributed under the GNU General Public License, version 3 only, and
 contributions are accepted under the same license. By signing off a commit, you certify the
 Developer Certificate of Origin for it and license it under the GPL, version 3 only.
 
@@ -29,7 +29,8 @@ New source files start with this line:
 ```
 
 Changes to a D-Bus interface go to
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) first.
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol),
+in the qemu-dbus-webrtc repository, first.
 
 ## Commits and pull requests
 
@@ -37,8 +38,11 @@ Changes to a D-Bus interface go to
   English, with full sentences.
 - Keep each pull request to one topic. Describe why the change is needed, what it does, and how
   it was tested.
-- Keep `cargo fmt`, `cargo clippy` and `cargo test` clean on Windows; continuous integration runs
-  them.
+- Keep `cargo fmt`, `cargo clippy` and `cargo test` clean for the agent you change, on its own
+  system: `-p qdw-agent-windows` on Windows, `-p qdw-agent-linux` on Linux. Continuous
+  integration runs them for both.
+- A change that both agents need, such as a new version of the D-Bus contract, goes to both in
+  the same pull request.
 
 Commit messages follow the usual Git conventions:
 

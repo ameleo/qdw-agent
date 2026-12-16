@@ -13,7 +13,7 @@ body:
     id: environment
     attributes:
       label: Environment
-      description: qdw-agent version or commit, Windows version and build, QEMU version and the agent port options, the host that drives the agent and its client.
+      description: qdw-agent version or commit, the agent (Windows or Linux), the Windows version and build or the distribution and desktop, QEMU version and the agent port options, the host that drives the agent and its client.
     validations:
       required: true
   - type: textarea

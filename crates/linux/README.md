@@ -1,10 +1,10 @@
-# qdw-agent-linux
+# Linux agent
 
 A Linux guest agent for QEMU `-display dbus`, written in Rust. It replaces spice-vdagent: the
 host and the agent talk over one virtio-serial port, with a peer-to-peer D-Bus session on it
 and one versioned D-Bus interface per feature, as defined by
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol). The Windows
-agent is [qdw-agent-win](https://github.com/ameleo/qdw-agent-win).
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol). The Windows
+agent is in [crates/windows](../windows).
 
 It provides the clipboard (text, images and files) and the signed-in user's consent before
 someone views or controls the session. The rest no longer goes through the agent: the pointer
@@ -35,7 +35,7 @@ spice-vdagent have:
 | `ameleo-display-agent daemon` | The system service, run as root: the port, the host's D-Bus session and the session lock |
 | `ameleo-display-agent session` | The session agent, run as the user in each graphical session: the clipboard, the files copied both ways and the user's consent |
 
-The modules of `src`, by feature:
+The modules of `crates/linux/src`, by feature:
 
 | Module | Role |
 |---|---|
@@ -50,11 +50,13 @@ rule.
 
 ## Building
 
-With stable Rust:
+With stable Rust, in `crates/linux`:
 
 ```
 make
 ```
+
+or `make -C crates/linux` from the top of the repository.
 
 At run time, the file clipboard needs FUSE 3 (`/dev/fuse` and `fusermount3`, from the `fuse3`
 package).
@@ -62,7 +64,7 @@ package).
 ## Installing in the guest
 
 On Fedora 44 or 45, install the RPM of your release (`fc44` or `fc45`) from the
-[releases page](https://github.com/ameleo/qdw-agent-linux/releases):
+[releases page](https://github.com/ameleo/qdw-agent/releases):
 
 ```
 sudo dnf install ./ameleo-display-agent-0.9.0-1.fc45.x86_64.rpm
@@ -70,9 +72,10 @@ sudo dnf install ./ameleo-display-agent-0.9.0-1.fc45.x86_64.rpm
 
 It brings FUSE with it. The package enables the session agent for the
 graphical sessions of every user and starts the daemon if the agent port is there.
-`make rpm` builds the RPM and the source RPM from the Git tree, in `target/rpm`.
+`make rpm` builds the RPM and the source RPM from the Git tree, in `target/rpm` at the top of
+the repository.
 
-From the sources, build as yourself, then install as root:
+From the sources, in `crates/linux`, build as yourself, then install as root:
 
 ```
 make
@@ -127,14 +130,14 @@ sudo AMELEO_DISPLAY_AGENT_LOG=debug ameleo-display-agent daemon
 To set them for the services, use `systemctl edit` and add `Environment=` lines under
 `[Service]`.
 
-`cargo test` runs the unit tests, and a test that goes from a host client, through the D-Bus
+`cargo test -p qdw-agent-linux` runs the unit tests, and a test that goes from a host client, through the D-Bus
 framing, to the daemon and to a session agent. In a Wayland session with wl-clipboard,
-`cargo build && cargo test -- --ignored` also runs the real session agent on the desktop's
+`cargo build -p qdw-agent-linux && cargo test -p qdw-agent-linux -- --ignored` also runs the real session agent on the desktop's
 clipboard, in both directions. That test changes the clipboard.
 
 ## How the agent implements the protocol
 
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) documents the D-Bus
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol) documents the D-Bus
 interfaces for hosts. This section describes how this agent implements them in Linux.
 
 ### Daemon and session agents
@@ -242,6 +245,6 @@ the session agent of that user only shows the request and tells the answer.
 ## License
 
 The agent is free software under the GNU General Public License, version 3 only; see
-[LICENSE](LICENSE). The D-Bus interfaces it implements,
-[qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol), are under the MIT
+[LICENSE](../../LICENSE). The D-Bus interfaces it implements,
+[qdw-agent-protocol](https://github.com/ameleo/qemu-dbus-webrtc/tree/main/crates/agent-protocol), are under the MIT
 or Apache-2.0 license, so that other hosts and agents can implement them.
