@@ -3,6 +3,19 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
+## 0.10.2 — 2026-12-16
+
+Windows clipboard helper fixes; the Linux agent is unchanged.
+For qemu-dbus-webrtc 0.8.0 or later.
+
+### Fixed
+
+- **Windows clipboard helper comes back:** after it left for a package update or removal that
+  did not complete, or after a crash, guest copies of files stayed unseen until the next
+  session unlock. The session agent now starts it again after 10 seconds.
+- **Windows clipboard helper leaves cleanly on a package change:** it takes its data object
+  off the clipboard first, as when the session agent stops.
+
 ## 0.10.1 — 2026-12-16
 
 Windows package fix; the Linux agent is unchanged.

@@ -26,7 +26,7 @@ use std::io::{self, Read, Write};
 use std::os::windows::io::{FromRawHandle, RawHandle};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc as std_mpsc;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use proto::{HostClipboardProxy, HostFileClipboardProxy};
@@ -249,9 +249,18 @@ struct Child {
     pid: u32,
 }
 
+/// After the helper went away with the session agent still running, how
+/// long the agent waits before starting it again. Long enough for a package
+/// removal, which the helper leaves for (see `crate::package`), to finish
+/// and stop the service first (measured: under a second); short enough
+/// that guest file copies come back soon after a failed update or a crash.
+const RESTART_DELAY: Duration = Duration::from_secs(10);
+
 /// The helper process, started when a user is logged on, and again if it
 /// died.
-pub struct Helper {
+pub struct Helper(Arc<Inner>);
+
+struct Inner {
     host: Arc<Host>,
     child: Mutex<Option<Child>>,
     /// The helper's last report of the clipboard.
@@ -260,17 +269,17 @@ pub struct Helper {
 
 impl Helper {
     pub fn new(host: Arc<Host>) -> Self {
-        Helper {
+        Helper(Arc::new(Inner {
             host,
             child: Mutex::new(None),
             guest: Arc::default(),
-        }
+        }))
     }
 
     /// The raw `CF_HDROP` of the guest's copy of files on the clipboard, as
     /// the helper reported it: `None` when the clipboard changed since.
     pub fn guest_hdrop(&self) -> Option<Vec<u8>> {
-        let guest = self.guest.lock().unwrap();
+        let guest = self.0.guest.lock().unwrap();
         let (seq, raw) = guest.as_ref()?;
         let now = unsafe { windows_sys::Win32::System::DataExchange::GetClipboardSequenceNumber() };
         (*seq == now).then(|| raw.clone()).flatten()
@@ -278,22 +287,14 @@ impl Helper {
 
     /// The process id of the running helper.
     pub fn pid(&self) -> Option<u32> {
-        let child = self.child.lock().unwrap();
+        let child = self.0.child.lock().unwrap();
         child.as_ref().filter(|c| alive(c)).map(|c| c.pid)
     }
 
     /// Starts the helper if it is not running: `Some(pid)` when it was
     /// started now.
     pub fn ensure(&self) -> io::Result<Option<u32>> {
-        let mut child = self.child.lock().unwrap();
-        if child.as_ref().is_some_and(alive) {
-            return Ok(None);
-        }
-        *child = None;
-        let c = self.start()?;
-        let pid = c.pid;
-        *child = Some(c);
-        Ok(Some(pid))
+        ensure(&self.0)
     }
 
     /// Sends `cmd` to the running helper, if any.
@@ -304,7 +305,7 @@ impl Helper {
             }
             OleCmd::Clear => (CLEAR, Vec::new()),
         };
-        let mut child = self.child.lock().unwrap();
+        let mut child = self.0.child.lock().unwrap();
         let Some(c) = child.as_ref().filter(|c| alive(c)) else {
             // Nothing on the clipboard from a dead helper.
             *child = None;
@@ -316,29 +317,60 @@ impl Helper {
             *child = None;
         }
     }
+}
 
-    fn start(&self) -> io::Result<Child> {
-        let (process, to_helper, from_helper) = if super::seclogon::is_packaged() {
-            super::seclogon::spawn()?
-        } else {
-            spawn_as_user()?
-        };
-        let pid = unsafe { windows_sys::Win32::System::Threading::GetProcessId(process.raw()) };
-        let to_helper = Arc::new(Mutex::new(to_helper));
-        let writer = to_helper.clone();
-        let host = self.host.clone();
-        let guest = self.guest.clone();
-        *guest.lock().unwrap() = None;
-        std::thread::Builder::new()
-            .name("clipboard-helper-calls".into())
-            .spawn(move || relay_calls(from_helper, writer, host, guest))?;
-        tracing::info!(pid, "clipboard helper started as the user");
-        Ok(Child {
-            to_helper,
-            process,
-            pid,
-        })
+fn ensure(inner: &Arc<Inner>) -> io::Result<Option<u32>> {
+    let mut child = inner.child.lock().unwrap();
+    if child.as_ref().is_some_and(alive) {
+        return Ok(None);
     }
+    *child = None;
+    let c = start(inner)?;
+    let pid = c.pid;
+    *child = Some(c);
+    Ok(Some(pid))
+}
+
+/// Starts the helper again after `RESTART_DELAY`, unless it is running by
+/// then (a session unlock or a host offer of files started it).
+fn restart_later(inner: Weak<Inner>) {
+    std::thread::spawn(move || {
+        std::thread::sleep(RESTART_DELAY);
+        let Some(inner) = inner.upgrade() else {
+            return;
+        };
+        match ensure(&inner) {
+            Ok(Some(pid)) => tracing::info!(pid, "clipboard helper restarted"),
+            Ok(None) => {}
+            Err(e) => {
+                tracing::warn!("cannot restart the clipboard helper (no file copy and paste): {e}")
+            }
+        }
+    });
+}
+
+fn start(inner: &Arc<Inner>) -> io::Result<Child> {
+    let (process, to_helper, from_helper) = if super::seclogon::is_packaged() {
+        super::seclogon::spawn()?
+    } else {
+        spawn_as_user()?
+    };
+    let pid = unsafe { windows_sys::Win32::System::Threading::GetProcessId(process.raw()) };
+    let to_helper = Arc::new(Mutex::new(to_helper));
+    let writer = to_helper.clone();
+    let host = inner.host.clone();
+    let guest = inner.guest.clone();
+    let weak = Arc::downgrade(inner);
+    *guest.lock().unwrap() = None;
+    std::thread::Builder::new()
+        .name("clipboard-helper-calls".into())
+        .spawn(move || relay_calls(from_helper, writer, host, guest, weak))?;
+    tracing::info!(pid, "clipboard helper started as the user");
+    Ok(Child {
+        to_helper,
+        process,
+        pid,
+    })
 }
 
 fn alive(c: &Child) -> bool {
@@ -353,12 +385,16 @@ fn relay_calls(
     to_helper: Arc<Mutex<File>>,
     host: Arc<Host>,
     guest: Arc<Mutex<Option<Report>>>,
+    helper: Weak<Inner>,
 ) {
     loop {
         let (kind, payload) = match read_frame(&mut from_helper) {
             Ok(f) => f,
             Err(e) => {
                 tracing::info!("clipboard helper gone: {e}");
+                // It left for a package change that did not happen, or
+                // crashed: without it, guest copies of files go unseen.
+                restart_later(helper);
                 return;
             }
         };
@@ -611,17 +647,20 @@ pub fn run_helper() -> anyhow::Result<()> {
     }
     // Windows waits for this process, the package's only one running as the
     // user it is registered for, before it stops the service (see
-    // `crate::package`): leave at once.
-    crate::package::watch_removal(|| std::process::exit(0));
+    // `crate::package`): leave at once, cleaning up as when the session
+    // agent goes. The session agent starts the helper again if the package
+    // stays.
+    {
+        let ole = ole.clone();
+        crate::package::watch_removal(move || leave(&ole));
+    }
     tracing::info!("clipboard helper running");
     loop {
         let (kind, payload) = match read_frame(&mut from_service) {
             Ok(f) => f,
             Err(e) => {
                 tracing::info!("service gone, clipboard helper exiting: {e}");
-                ole.send(OleCmd::Clear);
-                std::thread::sleep(Duration::from_millis(200));
-                return Ok(());
+                leave(&ole);
             }
         };
         let mut i = In(&payload);
@@ -641,6 +680,15 @@ pub fn run_helper() -> anyhow::Result<()> {
             _ => {}
         }
     }
+}
+
+/// Takes the helper's data object off the clipboard, gives OLE a moment,
+/// and exits. Unless a paste still holds the data object, dropping it sends
+/// the host its Unlock (see `olecb::DataObject`) before the exit.
+fn leave(ole: &olecb::OleHandle) -> ! {
+    ole.send(OleCmd::Clear);
+    std::thread::sleep(Duration::from_millis(200));
+    std::process::exit(0);
 }
 
 #[cfg(test)]
