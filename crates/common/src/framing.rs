@@ -25,7 +25,7 @@ const HANDSHAKE_GAP: Duration = Duration::from_millis(10);
 /// `chunk`, a whole read, starts like a client's handshake: the NUL byte
 /// followed by `AUTH `. A client that writes the NUL on its own is told
 /// from a lone zero byte of a message body by [`Resync`].
-pub(crate) fn starts_handshake(chunk: &[u8]) -> bool {
+pub fn starts_handshake(chunk: &[u8]) -> bool {
     chunk.starts_with(b"\0AUTH ")
 }
 
@@ -34,14 +34,14 @@ pub(crate) fn starts_handshake(chunk: &[u8]) -> bool {
 /// message. It must follow a silence and start a read. A read of a lone NUL
 /// is held until the next one tells a handshake (`AUTH `) from body bytes.
 #[derive(Default)]
-pub(crate) struct Resync {
+pub struct Resync {
     held_nul: bool,
 }
 
 impl Resync {
     /// What to feed `framer` with for `chunk`, read after `gap`; `None`
     /// holds it.
-    pub(crate) fn filter<'a>(
+    pub fn filter<'a>(
         &mut self,
         framer: &mut Framer,
         gap: Duration,
@@ -77,14 +77,14 @@ impl Resync {
     }
 }
 
-pub(crate) enum FrameOut<'a> {
+pub enum FrameOut<'a> {
     NewSession,
     Bytes(&'a [u8]),
 }
 
 /// Follows the client to server direction of a D-Bus stream.
 #[derive(Default)]
-pub(crate) enum Framer {
+pub enum Framer {
     /// Out of sync: discard until a NUL byte starts a handshake.
     #[default]
     Idle,
@@ -97,7 +97,7 @@ pub(crate) enum Framer {
 }
 
 impl Framer {
-    pub(crate) fn feed<'a>(&mut self, mut data: &'a [u8], mut out: impl FnMut(FrameOut<'a>)) {
+    pub fn feed<'a>(&mut self, mut data: &'a [u8], mut out: impl FnMut(FrameOut<'a>)) {
         while !data.is_empty() {
             match self {
                 Framer::Idle => match data.iter().position(|&b| b == 0) {
@@ -183,7 +183,7 @@ impl Framer {
         }
     }
 
-    pub(crate) fn at_boundary(&self) -> bool {
+    pub fn at_boundary(&self) -> bool {
         match self {
             Framer::Idle => true,
             Framer::Auth { line } => line.is_empty(),
@@ -217,6 +217,21 @@ fn message_len(h: &[u8; 16]) -> Option<usize> {
     let total = header.checked_add(body)?;
     (total <= MAX_MESSAGE).then_some(total)
 }
+
+/// What the reader thread reports to the session manager.
+#[derive(Debug)]
+pub enum PortEvent {
+    /// A new SASL handshake started: drop the previous session.
+    NewSession,
+    /// Bytes for the current session.
+    Data(Vec<u8>),
+    /// The host closed its end of the port.
+    HostDisconnected,
+}
+
+/// Bytes the current session wants to write, tagged with its generation so
+/// a late write from a dead session is never sent to the next one.
+pub type Outgoing = (u64, Vec<u8>);
 
 #[cfg(test)]
 mod tests {

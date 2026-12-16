@@ -12,8 +12,10 @@ use tokio::sync::mpsc;
 use zbus::Connection;
 use zbus::connection::AuthMechanism;
 
-use crate::channel::port::{Port, PortEvent};
-use crate::channel::transport;
+use qdw_agent_common::framing::PortEvent;
+use qdw_agent_common::transport;
+
+use crate::channel::port::Port;
 use crate::consent::Consent;
 use crate::desktop::Cmd;
 use crate::desktop::{self, Notify};
@@ -229,7 +231,7 @@ fn handle_notify(n: Notify, conn: Option<Connection>, shared: &Arc<Shared>) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::channel::port::{FrameOut, Framer};
+    use qdw_agent_common::framing::{FrameOut, Framer};
 
     /// Host client <-> guest server through the framer and the transport,
     /// as on the real port.

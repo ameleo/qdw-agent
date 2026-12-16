@@ -10,7 +10,7 @@ use zbus::connection::socket::{BoxedSplit, ReadHalf, WriteHalf};
 
 pub type Split = BoxedSplit;
 
-use crate::channel::port::Outgoing;
+use crate::framing::Outgoing;
 
 #[derive(Debug)]
 pub struct SessionRead {
@@ -44,22 +44,38 @@ pub fn session(
     (BoxedSplit::new(Box::new(read), Box::new(write)), tx)
 }
 
-#[async_trait::async_trait]
-impl ReadHalf for SessionRead {
-    async fn recvmsg(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+impl SessionRead {
+    /// Copies the session's next bytes into `buf`; 0 once the session is
+    /// closed (EOF).
+    async fn read(&mut self, buf: &mut [u8]) -> usize {
         if self.pos == self.buf.len() {
             match self.rx.recv().await {
                 Some(data) => {
                     self.buf = data;
                     self.pos = 0;
                 }
-                None => return Ok(0), // session closed: EOF
+                None => return 0,
             }
         }
         let n = buf.len().min(self.buf.len() - self.pos);
         buf[..n].copy_from_slice(&self.buf[self.pos..self.pos + n]);
         self.pos += n;
-        Ok(n)
+        n
+    }
+}
+
+#[async_trait::async_trait]
+impl ReadHalf for SessionRead {
+    // zbus passes Unix file descriptors along with the bytes; the port
+    // carries none.
+    #[cfg(unix)]
+    async fn recvmsg(&mut self, buf: &mut [u8]) -> io::Result<(usize, Vec<std::os::fd::OwnedFd>)> {
+        Ok((self.read(buf).await, Vec::new()))
+    }
+
+    #[cfg(not(unix))]
+    async fn recvmsg(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        Ok(self.read(buf).await)
     }
 
     fn auth_mechanism(&self) -> AuthMechanism {
