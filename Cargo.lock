@@ -623,8 +623,8 @@ dependencies = [
 
 [[package]]
 name = "qdw-agent-protocol"
-version = "0.8.0"
-source = "git+https://github.com/ameleo/qemu-dbus-webrtc?rev=3ad3c783f942548fa97ad9cfa04303d588930d3d#3ad3c783f942548fa97ad9cfa04303d588930d3d"
+version = "0.8.1"
+source = "git+https://github.com/ameleo/qemu-dbus-webrtc?tag=v0.8.1#db82ca0954a1d88366bdc163912c5795e0dfa370"
 dependencies = [
  "zbus",
 ]

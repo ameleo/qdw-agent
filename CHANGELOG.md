@@ -14,7 +14,7 @@ This file lists the changes in each release. The builds of both agents are avail
 - **Shared code:** the D-Bus framing of the port, the zbus transport and the clipboard file
   lists, written twice until now, are one crate, `crates/common`, used by both agents.
 - **The D-Bus contract comes from qemu-dbus-webrtc**, where `qdw-agent-protocol` now lives
-  (`crates/agent-protocol`), pinned on the commit that moved it: the same code as its v0.8.0.
+  (`crates/agent-protocol`), on its tag `v0.8.1`: the same code as qdw-agent-protocol v0.8.0.
 
 ### Windows agent
 
