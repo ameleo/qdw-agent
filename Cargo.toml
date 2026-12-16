@@ -16,10 +16,9 @@ repository = "https://github.com/ameleo/qdw-agent"
 [workspace.dependencies]
 # The code both agents share.
 qdw-agent-common = { path = "crates/common" }
-# The D-Bus contract, imported as `proto`, from qemu-dbus-webrtc (crates/agent-protocol).
-# Pinned on the commit that moved it there, the same code as qdw-agent-protocol v0.8.0,
-# until a release of that repository has it: then on its tag.
-proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qemu-dbus-webrtc", rev = "3ad3c783f942548fa97ad9cfa04303d588930d3d" }
+# The D-Bus contract, imported as `proto`, from qemu-dbus-webrtc (crates/agent-protocol),
+# on a release tag of that repository.
+proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qemu-dbus-webrtc", tag = "v0.8.1" }
 zbus = { version = "6", default-features = false, features = ["p2p", "proxy", "service"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time"] }
 anyhow = "1"
