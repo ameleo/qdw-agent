@@ -9,7 +9,7 @@ This file lists the changes in each release. The builds of both agents are avail
 
 - **One repository for both agents:** the Windows agent (qdw-agent-win) and the Linux agent
   (qdw-agent-linux) now live in this repository, as `crates/windows` and `crates/linux`, with
-  one version and one release that carries the Windows zip and the Fedora RPMs. The D-Bus
+  one version and one release that carries the Windows package and the Fedora RPMs. The D-Bus
   interfaces do not change, nor does the Windows program; the Linux one is renamed (below).
 - **Shared code:** the D-Bus framing of the port, the zbus transport and the clipboard file
   lists, written twice until now, are one crate, `crates/common`, used by both agents.

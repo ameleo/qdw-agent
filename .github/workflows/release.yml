@@ -3,9 +3,14 @@ name: Release
 # A tag v<version> builds the Windows agent's MSIX package, signed with the CN=Ameleo
 # certificate, and the Linux agent's RPM and source RPM for Fedora, and publishes them in one
 # GitHub release with the certificate.
+#
+# Run by hand on a branch (gh workflow run release.yml --ref <branch>), it builds the same
+# packages, signed, as candidates to test before the tag: they stay artifacts of the run, and
+# nothing is published.
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -24,7 +29,9 @@ jobs:
         run: |
           $version = ((cargo metadata --no-deps --format-version 1 | ConvertFrom-Json).packages |
             Where-Object name -eq 'qdw-agent-windows').version
-          if ("v$version" -ne $env:GITHUB_REF_NAME) { throw "tag $env:GITHUB_REF_NAME, workspace $version" }
+          if ($env:GITHUB_EVENT_NAME -eq 'push' -and "v$version" -ne $env:GITHUB_REF_NAME) {
+            throw "tag $env:GITHUB_REF_NAME, workspace $version"
+          }
           "VERSION=$version" >> $env:GITHUB_ENV
       - name: Agent
         # Static CRT: nothing to install in the guest.
@@ -72,7 +79,8 @@ jobs:
       - name: The tag is the workspace's version
         run: |
           version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
-          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, workspace $version"; exit 1; }
+          test "$GITHUB_EVENT_NAME" != push || test "v$version" = "$GITHUB_REF_NAME" ||
+            { echo "tag $GITHUB_REF_NAME, workspace $version"; exit 1; }
       - name: RPM
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
@@ -97,12 +105,15 @@ jobs:
         with:
           path: dist
           merge-multiple: true
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        # The notes: the version's section of CHANGELOG.md, which must have one.
+      - name: Release notes
+        # The version's section of CHANGELOG.md, which must have one, for a candidate too.
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n 1)
           awk -v v="$version" '$1 == "##" && $2 == v {on = 1; next} $1 == "##" {on = 0} on' CHANGELOG.md > notes.md
           test -s notes.md || { echo "no section for $version in CHANGELOG.md"; exit 1; }
+      - name: GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
           gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" --notes-file notes.md dist/*
