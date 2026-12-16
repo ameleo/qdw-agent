@@ -83,6 +83,12 @@ Windows; if it is not running after the installation, `Start-Service qdw-agent` 
 newer package installs over it the same way, and
 `Get-AppxPackage Ameleo.QdwAgent | Remove-AppxPackage` removes it.
 
+In the package, the session agent starts the clipboard helper through the Secondary Logon
+service (`seclogon`), which Windows starts on demand. Where that service is disabled, as the
+DISA STIG for Windows 11 requires (WN11-00-000175), the helper does not start: text and images
+still go through the clipboard, files do not. An agent installed with `install` does not use
+that service.
+
 ### From an agent installed with `install`
 
 Up to 0.9 the agent came in a zip, and `qdw-agent.exe install` registered its service. That

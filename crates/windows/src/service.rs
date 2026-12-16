@@ -32,10 +32,8 @@ use windows_sys::Win32::System::Services::{
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, CreateEventW, CreateProcessAsUserW,
-    DeleteProcThreadAttributeList, EXTENDED_STARTUPINFO_PRESENT, GetCurrentProcess,
-    InitializeProcThreadAttributeList, OpenEventW, OpenProcessToken,
-    PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY, PROCESS_INFORMATION, STARTUPINFOEXW, STARTUPINFOW,
-    TerminateProcess, UpdateProcThreadAttribute, WaitForMultipleObjects, WaitForSingleObject,
+    GetCurrentProcess, OpenEventW, OpenProcessToken, PROCESS_INFORMATION, STARTUPINFOW,
+    TerminateProcess, WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows_sys::core::PWSTR;
 
@@ -56,9 +54,6 @@ const WTS_CONSOLE_CONNECT: u32 = 1;
 const NO_SESSION: u32 = 0xFFFF_FFFF;
 const MAXIMUM_ALLOWED: u32 = 0x0200_0000;
 const SYNCHRONIZE: u32 = 0x0010_0000;
-/// The process created makes its own children outside of the desktop app
-/// runtime environment (UpdateProcThreadAttribute); not in windows-sys.
-const PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_ENABLE_PROCESS_TREE: u32 = 0x01;
 
 enum Control {
     Stop,
@@ -329,42 +324,12 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
         }
         let exe = std::env::current_exe()?;
         let app = wide(&exe);
-        // The session agent starts its own processes, such as the clipboard
-        // helper as the logged on user, outside of the MSIX package: inside
-        // it, Windows fails to create a process with another user's token
-        // (an access violation in CreateProcessAsUser). Nothing in the
-        // agent needs the package identity.
-        let mut size = 0usize;
-        InitializeProcThreadAttributeList(std::ptr::null_mut(), 1, 0, &mut size);
-        // Pointer-aligned, as the list holds pointers.
-        let mut attrs = vec![0usize; size.div_ceil(size_of::<usize>())];
-        let list = attrs.as_mut_ptr().cast();
-        if InitializeProcThreadAttributeList(list, 1, 0, &mut size) == 0 {
-            return Err(std::io::Error::last_os_error())
-                .context("InitializeProcThreadAttributeList");
-        }
-        let policy: u32 = PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_ENABLE_PROCESS_TREE;
-        if UpdateProcThreadAttribute(
-            list,
-            0,
-            PROC_THREAD_ATTRIBUTE_DESKTOP_APP_POLICY as usize,
-            (&policy as *const u32).cast(),
-            size_of::<u32>(),
-            std::ptr::null_mut(),
-            std::ptr::null(),
-        ) == 0
-        {
-            let e = std::io::Error::last_os_error();
-            DeleteProcThreadAttributeList(list);
-            return Err(e).context("UpdateProcThreadAttribute(DESKTOP_APP_POLICY)");
-        }
         let create = |flags: u32| -> std::io::Result<OwnedHandle> {
             let mut cmd = wide(format!("\"{}\" session", exe.display()));
             let mut desktop = wide(r"winsta0\default");
-            let mut si: STARTUPINFOEXW = std::mem::zeroed();
-            si.StartupInfo.cb = size_of::<STARTUPINFOEXW>() as u32;
-            si.StartupInfo.lpDesktop = desktop.as_mut_ptr();
-            si.lpAttributeList = list;
+            let mut si: STARTUPINFOW = std::mem::zeroed();
+            si.cb = size_of::<STARTUPINFOW>() as u32;
+            si.lpDesktop = desktop.as_mut_ptr();
             let mut pi: PROCESS_INFORMATION = std::mem::zeroed();
             if CreateProcessAsUserW(
                 dup.raw(),
@@ -373,10 +338,10 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
                 std::ptr::null(),
                 std::ptr::null(),
                 0,
-                flags | EXTENDED_STARTUPINFO_PRESENT,
+                flags,
                 std::ptr::null(),
                 std::ptr::null(),
-                (&si as *const STARTUPINFOEXW).cast::<STARTUPINFOW>(),
+                &si,
                 &mut pi,
             ) == 0
             {
@@ -385,7 +350,7 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
             drop(OwnedHandle(pi.hThread));
             Ok(OwnedHandle(pi.hProcess))
         };
-        let res = match create(CREATE_NO_WINDOW) {
+        match create(CREATE_NO_WINDOW) {
             // A process of a job cannot create one in another session: the
             // service of the MSIX package runs in the package's job, in
             // session 0. Its session agent leaves the job, as the service of
@@ -396,9 +361,7 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
                     .context("CreateProcessAsUser with CREATE_BREAKAWAY_FROM_JOB")
             }
             r => r.context("CreateProcessAsUser"),
-        };
-        DeleteProcThreadAttributeList(list);
-        res
+        }
     }
 }
 
