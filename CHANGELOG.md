@@ -11,6 +11,8 @@ This file lists the changes in each release. The builds of both agents are avail
   (qdw-agent-linux) now live in this repository, as `crates/windows` and `crates/linux`, with
   one version and one release that carries the Windows zip and the Fedora RPMs. The programs,
   their names in the guest and the D-Bus interfaces do not change.
+- **Shared code:** the D-Bus framing of the port, the zbus transport and the clipboard file
+  lists, written twice until now, are one crate, `crates/common`, used by both agents.
 
 ## Windows agent, up to 0.9.0
 

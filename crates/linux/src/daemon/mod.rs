@@ -19,8 +19,10 @@ use tokio::sync::mpsc;
 use zbus::Connection;
 use zbus::connection::AuthMechanism;
 
-use crate::channel::port::{Port, PortEvent};
-use crate::channel::transport;
+use qdw_agent_common::framing::PortEvent;
+use qdw_agent_common::transport;
+
+use crate::channel::port::Port;
 use agents::Agent;
 use host::{AgentIface, ClipboardIface, ConsentIface, FileClipboardIface};
 
@@ -406,7 +408,7 @@ async fn build(split: transport::Split, shared: Arc<Shared>) -> zbus::Result<Con
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::channel::framer::{FrameOut, Framer};
+    use qdw_agent_common::framing::{FrameOut, Framer};
 
     /// A host client talking to the daemon through the framer and the
     /// transport, as on the real port.

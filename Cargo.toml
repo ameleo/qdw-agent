@@ -2,6 +2,7 @@
 resolver = "3"
 # Each agent builds on its own system only: build one with -p (see README).
 members = [
+    "crates/common",
     "crates/linux",
     "crates/windows",
 ]
@@ -13,6 +14,8 @@ license = "GPL-3.0-only"
 repository = "https://github.com/ameleo/qdw-agent"
 
 [workspace.dependencies]
+# The code both agents share.
+qdw-agent-common = { path = "crates/common" }
 # The D-Bus contract, imported as `proto`. It now lives in qemu-dbus-webrtc
 # (crates/agent-protocol): move there with that repository's first release that has it.
 proto = { package = "qdw-agent-protocol", git = "https://github.com/ameleo/qdw-agent-protocol", tag = "v0.8.0" }

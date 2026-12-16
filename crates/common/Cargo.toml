@@ -1,0 +1,14 @@
+[package]
+name = "qdw-agent-common"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Code the Windows and Linux guest agents share: the D-Bus framing of the port, the zbus transport and the clipboard file lists"
+
+[dependencies]
+proto.workspace = true
+zbus.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tracing.workspace = true
+async-trait = "0.1"

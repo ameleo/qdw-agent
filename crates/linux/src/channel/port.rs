@@ -9,6 +9,7 @@
 //! So the reader sees a disconnect as the first end of file after data, and
 //! resets the [`Framer`]: a message cut in the middle cannot swallow the next
 //! handshake. [`Resync`] covers a host that came back between two reads.
+//! Both come from `qdw_agent_common::framing`.
 //!
 //! The port can be opened once only, so the reader and the writer threads
 //! share one non-blocking descriptor.
@@ -25,27 +26,12 @@ use rustix::fs::{Mode, OFlags, open};
 use rustix::io::Errno;
 use tokio::sync::mpsc;
 
-use crate::channel::framer::{FrameOut, Framer, Resync};
+use qdw_agent_common::framing::{FrameOut, Framer, Outgoing, PortEvent, Resync};
 
 const READ_CHUNK: usize = 64 * 1024;
 /// How often a disconnected port is looked at again, and how long a blocked
 /// write waits before it checks that its session still exists.
 const IDLE_PERIOD: Duration = Duration::from_millis(200);
-
-/// What the reader thread reports to the session manager.
-#[derive(Debug)]
-pub enum PortEvent {
-    /// A new SASL handshake started: drop the previous session.
-    NewSession,
-    /// Bytes for the current session.
-    Data(Vec<u8>),
-    /// The host closed its end of the port.
-    HostDisconnected,
-}
-
-/// Bytes the current session wants to write, tagged with its generation so
-/// a late write from a dead session is never sent to the next one.
-pub type Outgoing = (u64, Vec<u8>);
 
 pub struct Port {
     fd: OwnedFd,
