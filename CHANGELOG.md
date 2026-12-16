@@ -3,6 +3,15 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
+## Unreleased
+
+### Fixed
+
+- **Windows package removal no longer hangs:** removing the MSIX from Settings or with
+  `Remove-AppxPackage` waited forever, because the session agent and its clipboard helper run
+  outside the package's job and Windows cannot close them. The session agent now leaves when
+  the package is being removed or updated, and the service waits before starting it again.
+
 ## 0.10.0 — 2026-12-16
 
 Both agents in one repository and one release: the Windows agent as a signed MSIX package,
