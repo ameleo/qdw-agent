@@ -4,7 +4,7 @@
 //!
 //! Linux file managers paste paths (`text/uri-list`), not file contents.
 //! So that nothing is copied ahead into the guest, the session agent mounts
-//! a file system on `$XDG_RUNTIME_DIR/ameleo-display-agent/clipboard` and
+//! a file system on `$XDG_RUNTIME_DIR/qdw-agent/clipboard` and
 //! puts each host file list there, in a directory of its own named after
 //! its clipboard lock (`LockClipData`). The pasted paths point into it, and
 //! the file manager's reads go to the host as `FileContents` requests while
@@ -440,7 +440,7 @@ impl HostFiles {
             MountOption::NoDev,
             MountOption::NoSuid,
             MountOption::NoExec,
-            MountOption::FSName("ameleo-display-agent".into()),
+            MountOption::FSName("qdw-agent".into()),
             MountOption::Subtype("clipboard".into()),
         ];
         let session = fuser::spawn_mount(fs, &mount, &config)?;

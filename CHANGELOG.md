@@ -9,12 +9,22 @@ This file lists the changes in each release. The builds of both agents are avail
 
 - **One repository for both agents:** the Windows agent (qdw-agent-win) and the Linux agent
   (qdw-agent-linux) now live in this repository, as `crates/windows` and `crates/linux`, with
-  one version and one release that carries the Windows zip and the Fedora RPMs. The programs,
-  their names in the guest and the D-Bus interfaces do not change.
+  one version and one release that carries the Windows zip and the Fedora RPMs. The D-Bus
+  interfaces do not change, nor does the Windows program; the Linux one is renamed (below).
 - **Shared code:** the D-Bus framing of the port, the zbus transport and the clipboard file
   lists, written twice until now, are one crate, `crates/common`, used by both agents.
 - **The D-Bus contract comes from qemu-dbus-webrtc**, where `qdw-agent-protocol` now lives
   (`crates/agent-protocol`), pinned on the commit that moved it: the same code as its v0.8.0.
+
+### Linux agent
+
+- **Renamed `qdw-agent`, as on Windows:** the package, the program, its units
+  (`qdw-agent.service`, `qdw-agent-session.service`), its udev rule, the socket
+  (`/run/qdw-agent/session.sock`), the clipboard mount (`$XDG_RUNTIME_DIR/qdw-agent/clipboard`)
+  and the variables (`QDW_AGENT_LOG`, `QDW_AGENT_SOCKET`). The package obsoletes
+  `ameleo-display-agent`, so `dnf upgrade` replaces it; log out and in again afterwards, as a
+  session agent started under the old name stays until then. The GNOME Shell extension keeps
+  its name, `ameleo-display-agent@ameleo.fr`, and stays enabled.
 
 ## Windows agent, up to 0.9.0
 

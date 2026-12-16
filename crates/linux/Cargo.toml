@@ -6,9 +6,9 @@ license.workspace = true
 repository.workspace = true
 description = "Linux guest agent for QEMU -display dbus: peer-to-peer D-Bus over virtio-serial"
 
-# The program keeps the name agents are installed under (their units, their files).
+# The program has the Windows agent's name (before 0.10: ameleo-display-agent).
 [[bin]]
-name = "ameleo-display-agent"
+name = "qdw-agent"
 path = "src/main.rs"
 
 [dependencies]

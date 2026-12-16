@@ -25,7 +25,7 @@ The agents do not use the `qemu-vdagent` chardev or the `com.redhat.spice.0` por
 | Crate | Program | Guests | Documentation |
 |---|---|---|---|
 | `crates/windows` | `qdw-agent.exe`, a Windows service and its session agent | Windows 10 (1703 or later) and 11 | [crates/windows](crates/windows/README.md) |
-| `crates/linux` | `ameleo-display-agent`, a system daemon and a session agent per graphical session | Wayland sessions of GNOME, Plasma and the wlroots compositors | [crates/linux](crates/linux/README.md) |
+| `crates/linux` | `qdw-agent`, a system daemon and a session agent per graphical session | Wayland sessions of GNOME, Plasma and the wlroots compositors | [crates/linux](crates/linux/README.md) |
 
 `crates/common` holds the code both agents share, with nothing of either system: the D-Bus
 framing of the port stream, the zbus transport over it, and the MS-RDPECLIP file lists with

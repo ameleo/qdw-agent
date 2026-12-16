@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! ameleo-display-agent: Linux guest agent speaking peer-to-peer D-Bus over
+//! qdw-agent: Linux guest agent speaking peer-to-peer D-Bus over
 //! the virtio-serial port `fr.ameleo.agent.0`.
 //!
 //! ```text
-//! ameleo-display-agent daemon    system daemon (root): the port, the session lock
-//! ameleo-display-agent session   session agent (the user): clipboard, files, consent
+//! qdw-agent daemon    system daemon (root): the port, the session lock
+//! qdw-agent session   session agent (the user): clipboard, files, consent
 //! ```
 
 mod channel;
@@ -15,8 +15,8 @@ mod session;
 
 fn init_logging() {
     use tracing_subscriber::EnvFilter;
-    let filter = EnvFilter::try_from_env("AMELEO_DISPLAY_AGENT_LOG")
-        .unwrap_or_else(|_| EnvFilter::new("info"));
+    let filter =
+        EnvFilter::try_from_env("QDW_AGENT_LOG").unwrap_or_else(|_| EnvFilter::new("info"));
     // journald adds its own timestamps.
     let journald = std::env::var_os("JOURNAL_STREAM").is_some();
     let builder = tracing_subscriber::fmt()
@@ -35,19 +35,16 @@ fn main() -> anyhow::Result<()> {
     let role = match arg.as_str() {
         "daemon" | "session" => arg,
         "--version" | "-V" => {
-            println!("ameleo-display-agent {}", env!("CARGO_PKG_VERSION"));
+            println!("qdw-agent {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
         _ => {
-            eprintln!("usage: ameleo-display-agent daemon|session|--version");
+            eprintln!("usage: qdw-agent daemon|session|--version");
             std::process::exit(2);
         }
     };
     init_logging();
-    tracing::info!(
-        "ameleo-display-agent {} starting ({role})",
-        env!("CARGO_PKG_VERSION")
-    );
+    tracing::info!("qdw-agent {} starting ({role})", env!("CARGO_PKG_VERSION"));
     let rt = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()

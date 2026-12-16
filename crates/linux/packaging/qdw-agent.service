@@ -1,17 +1,17 @@
 [Unit]
-Description=ameleo display agent (QEMU -display dbus guest agent)
+Description=qdw-agent (QEMU -display dbus guest agent)
 Documentation=https://github.com/ameleo/qdw-agent
-# Started by udev when the port appears (60-ameleo-display-agent.rules),
+# Started by udev when the port appears (60-qdw-agent.rules),
 # stopped when it goes away.
 BindsTo=dev-virtio\x2dports-fr.ameleo.agent.0.device
 After=dev-virtio\x2dports-fr.ameleo.agent.0.device systemd-logind.service
 
 [Service]
-ExecStart=/usr/bin/ameleo-display-agent daemon
+ExecStart=/usr/bin/qdw-agent daemon
 Restart=always
 RestartSec=2
-# /run/ameleo-display-agent/session.sock, for the session agents.
-RuntimeDirectory=ameleo-display-agent
+# /run/qdw-agent/session.sock, for the session agents.
+RuntimeDirectory=qdw-agent
 RuntimeDirectoryMode=0755
 ProtectSystem=strict
 ProtectHome=yes
