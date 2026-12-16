@@ -536,7 +536,10 @@ fn spawn_as_user() -> io::Result<(OwnedHandle, File, File)> {
         unsafe { DestroyEnvironmentBlock(env) };
     }
     if ok == 0 {
-        return Err(err);
+        return Err(io::Error::new(
+            err.kind(),
+            format!("CreateProcessAsUser: {err}"),
+        ));
     }
     drop(OwnedHandle(pi.hThread));
     // child_in / child_out close here: the child has its own copies.
