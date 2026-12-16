@@ -24,12 +24,18 @@ that the CHANGELOG describes.
 
 ## 2. Build the candidate packages
 
-Build them from the head of the release pull request, which will be the tagged commit:
+The release workflow builds them, as it does for the tag, when it is run by hand on the branch
+of the release pull request:
 
-- [ ] Windows: on a Windows machine with the Windows SDK, build with the static CRT as the
-      release workflow does, then pack and sign with `crates\windows\packaging\msix.ps1 -Pfx
-      ... -Password ...`. Only the holder of the `CN=Ameleo` key signs.
-- [ ] Linux: `make -C crates/linux rpm` on Fedora 45 (a `fedora:45` container will do).
+```
+gh workflow run release.yml --ref <branch>
+```
+
+- [ ] The run passes: it also checks that the CHANGELOG has the version's section. It publishes
+      nothing.
+- [ ] The packages tested below are the run's artifacts, `windows` (the signed MSIX and
+      `Ameleo.cer`) and `rpm-fc45`, built from the head of the pull request, which will be the
+      tagged commit. A new commit on the branch needs a new run.
 
 ## 3. Test on Windows 11
 
