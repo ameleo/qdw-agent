@@ -9,12 +9,15 @@
 //!
 //! The service starts the session agent with
 //! `PROCESS_CREATION_DESKTOP_APP_BREAKAWAY_ENABLE_PROCESS_TREE`: the session
-//! agent is still in the package, but the processes it creates are not. So a
-//! session agent in the package starts a copy of itself, out of the
-//! package, and waits for it. Nothing in the agent needs the package
-//! identity.
+//! agent is still in the package, but the processes it creates are not,
+//! unless their program is one of the package's (a process of the
+//! package's `qdw-agent.exe` always has its identity). So a session agent
+//! in the package copies its program to [`out_of_package_dir`], starts the
+//! session agent from there and waits for it. Nothing in the agent needs
+//! the package identity.
 
 use std::io;
+use std::path::PathBuf;
 
 use windows_sys::Win32::Foundation::{APPMODEL_ERROR_NO_PACKAGE, WAIT_OBJECT_0};
 use windows_sys::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
@@ -40,7 +43,35 @@ pub fn is_packaged() -> bool {
     err != APPMODEL_ERROR_NO_PACKAGE
 }
 
-/// Starts `<exe> session out-of-package` and waits for it; returns its exit
+/// `%ProgramFiles%\qdw-agent`: only administrators and SYSTEM write there,
+/// as a program run as SYSTEM requires. The package does not remove it.
+pub fn out_of_package_dir() -> PathBuf {
+    std::env::var_os("ProgramFiles")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| r"C:\Program Files".into())
+        .join("qdw-agent")
+}
+
+/// Copies the package's program to [`out_of_package_dir`], unless the copy
+/// there is the same, and returns the copy's path. Written under another
+/// name then renamed, so that a copy is never half written.
+fn copy_program() -> io::Result<PathBuf> {
+    let src = std::env::current_exe()?;
+    let dir = out_of_package_dir();
+    std::fs::create_dir_all(&dir)?;
+    let dst = dir.join("qdw-agent.exe");
+    let program = std::fs::read(&src)?;
+    if std::fs::read(&dst).is_ok_and(|copy| copy == program) {
+        return Ok(dst);
+    }
+    let tmp = dir.join("qdw-agent.exe.new");
+    std::fs::write(&tmp, &program)?;
+    std::fs::rename(&tmp, &dst)?;
+    tracing::info!(path = %dst.display(), "program copied out of the MSIX package");
+    Ok(dst)
+}
+
+/// Starts `<copy> session out-of-package` and waits for it; returns its exit
 /// code. The copy is in a job that is closed with this process: when the
 /// service ends this process, the copy and its children end too. The stop
 /// event of the service reaches the copy directly.
@@ -59,7 +90,7 @@ pub fn run_session_out_of_package() -> io::Result<u32> {
             return Err(io::Error::last_os_error());
         }
 
-        let exe = std::env::current_exe()?;
+        let exe = copy_program()?;
         let app = wide(&exe);
         let mut cmd = wide(format!("\"{}\" session {OUT_OF_PACKAGE}", exe.display()));
         let mut si: STARTUPINFOW = std::mem::zeroed();

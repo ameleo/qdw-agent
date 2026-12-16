@@ -330,7 +330,7 @@ fn launch_in_session(session: u32) -> Result<OwnedHandle> {
         let exe = std::env::current_exe()?;
         let app = wide(&exe);
         // The processes the session agent creates are out of the MSIX
-        // package: it starts a copy of itself there (package.rs), as in the
+        // package: it starts a copy of its program there (package.rs), as in the
         // package Windows fails to create a process with another user's
         // token, such as the clipboard helper's (an access violation in
         // CreateProcessAsUser). Nothing in the agent needs the package
