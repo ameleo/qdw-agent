@@ -63,7 +63,7 @@ package).
 
 ## Installing in the guest
 
-On Fedora 44 or 45, install the RPM of your release (`fc44` or `fc45`) from the
+On Fedora 45, install the RPM from the
 [releases page](https://github.com/ameleo/qdw-agent/releases):
 
 ```

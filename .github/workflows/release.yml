@@ -1,7 +1,8 @@
 name: Release
 
-# A tag v<version> builds the Windows agent, and the Linux agent's RPM and source RPM for each
-# supported Fedora release, and publishes them in one GitHub release.
+# A tag v<version> builds the Windows agent's MSIX package, signed with the CN=Ameleo
+# certificate, and the Linux agent's RPM and source RPM for Fedora, and publishes them in one
+# GitHub release with the certificate.
 on:
   push:
     tags: ['v*']
@@ -31,24 +32,35 @@ jobs:
           $env:RUSTFLAGS = '-C target-feature=+crt-static'
           cargo build --release --locked -p qdw-agent-windows --target-dir target\static
           if ($LASTEXITCODE) { throw 'cargo build failed' }
-      - name: Archive
+      - name: MSIX
+        # The private key of the CN=Ameleo certificate, as a base64 PFX, and its password.
+        env:
+          PFX_BASE64: ${{ secrets.MSIX_PFX_BASE64 }}
+          PFX_PASSWORD: ${{ secrets.MSIX_PFX_PASSWORD }}
         run: |
-          $name = "qdw-agent-$env:VERSION-x86_64-windows"
-          New-Item -ItemType Directory $name | Out-Null
-          Copy-Item target\static\release\qdw-agent.exe $name
-          Copy-Item LICENSE, CHANGELOG.md $name
-          Copy-Item crates\windows\README.md $name
-          Compress-Archive -Path $name -DestinationPath "$name.zip"
+          if (-not $env:PFX_BASE64) { throw 'the MSIX_PFX_BASE64 secret is not set' }
+          $pfx = Join-Path $env:RUNNER_TEMP 'ameleo-codesign.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:PFX_BASE64))
+          try {
+            crates\windows\packaging\msix.ps1 -Exe target\static\release\qdw-agent.exe -Version $env:VERSION `
+              -Out "qdw-agent-$env:VERSION-x64.msix" -Pfx $pfx -Password $env:PFX_PASSWORD
+          } finally {
+            Remove-Item $pfx
+          }
+          # The certificate to trust on each machine.
+          Copy-Item crates\windows\packaging\Ameleo.cer .
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: '*.zip'
+          path: |
+            *.msix
+            Ameleo.cer
           if-no-files-found: error
 
   rpm:
     strategy:
       matrix:
-        fedora: [44, 45]
+        fedora: [45]
     runs-on: ubuntu-24.04
     container: fedora:${{ matrix.fedora }}
     timeout-minutes: 45

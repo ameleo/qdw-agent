@@ -36,3 +36,10 @@ jobs:
         run: cargo clippy -p qdw-agent-${{ matrix.agent }} -p qdw-agent-common --all-targets --locked -- -D warnings
       - name: Tests
         run: cargo test -p qdw-agent-${{ matrix.agent }} -p qdw-agent-common --locked --no-fail-fast
+      - name: MSIX
+        # Packs the Windows agent without signing it: makeappx checks the manifest.
+        if: matrix.agent == 'windows'
+        run: |
+          cargo build -p qdw-agent-windows --locked
+          if ($LASTEXITCODE) { throw 'cargo build failed' }
+          crates\windows\packaging\msix.ps1 -Exe target\debug\qdw-agent.exe -Version 0.0.0 -Out qdw-agent.msix

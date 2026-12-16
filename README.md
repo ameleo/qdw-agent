@@ -24,7 +24,7 @@ The agents do not use the `qemu-vdagent` chardev or the `com.redhat.spice.0` por
 
 | Crate | Program | Guests | Documentation |
 |---|---|---|---|
-| `crates/windows` | `qdw-agent.exe`, a Windows service and its session agent | Windows 10 (1703 or later) and 11 | [crates/windows](crates/windows/README.md) |
+| `crates/windows` | `qdw-agent.exe`, a Windows service and its session agent | Windows 10 (2004 or later for the package) and 11 | [crates/windows](crates/windows/README.md) |
 | `crates/linux` | `qdw-agent`, a system daemon and a session agent per graphical session | Wayland sessions of GNOME, Plasma and the wlroots compositors | [crates/linux](crates/linux/README.md) |
 
 `crates/common` holds the code both agents share, with nothing of either system: the D-Bus
@@ -39,7 +39,8 @@ cargo build --release -p qdw-agent-linux      # on Linux
 ```
 
 Each release on the [releases page](https://github.com/ameleo/qdw-agent/releases) provides the
-Windows agent, already built, in a zip, and the Linux agent as RPMs for Fedora. Both agents share
+Windows agent as an MSIX package, signed with an internal certificate that comes with it, and
+the Linux agent as an RPM for Fedora 45. Both agents share
 one version. Up to 0.9.0 they had repositories of their own,
 [qdw-agent-win](https://github.com/ameleo/qdw-agent-win) and
 [qdw-agent-linux](https://github.com/ameleo/qdw-agent-linux).
