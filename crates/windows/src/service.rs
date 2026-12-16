@@ -32,8 +32,8 @@ use windows_sys::Win32::System::Services::{
 };
 use windows_sys::Win32::System::Threading::{
     CREATE_BREAKAWAY_FROM_JOB, CREATE_NO_WINDOW, CreateEventW, CreateProcessAsUserW,
-    GetCurrentProcess, GetExitCodeProcess, OpenEventW, OpenProcessToken, PROCESS_INFORMATION,
-    STARTUPINFOW, TerminateProcess, WaitForMultipleObjects, WaitForSingleObject,
+    GetCurrentProcess, OpenEventW, OpenProcessToken, PROCESS_INFORMATION, STARTUPINFOW,
+    TerminateProcess, WaitForMultipleObjects, WaitForSingleObject,
 };
 use windows_sys::core::PWSTR;
 
@@ -50,13 +50,6 @@ const AGENT_STOP_TIMEOUT_MS: u32 = 10_000;
 const RESTART_DELAY: Duration = Duration::from_secs(3);
 const MAX_RESTARTS: u32 = 10;
 const RESTART_WINDOW: Duration = Duration::from_secs(60);
-/// Exit code of a session agent leaving because its package is removed or
-/// updated (see `package`): the service waits before starting another, so
-/// that the removal is not held up again.
-const EXIT_PACKAGE_CHANGE: u32 = 0x5144_5701;
-/// How long the service waits after such an exit: the removal stops it well
-/// before; if the removal fails, the agent comes back.
-const PACKAGE_CHANGE_PAUSE: Duration = Duration::from_secs(60);
 const WTS_CONSOLE_CONNECT: u32 = 1;
 const NO_SESSION: u32 = 0xFFFF_FFFF;
 const MAXIMUM_ALLOWED: u32 = 0x0200_0000;
@@ -236,17 +229,8 @@ fn supervise(rx: &std_mpsc::Receiver<Control>) -> Result<()> {
                 }
             }
         } else if r == WAIT_OBJECT_0 + 1 {
-            let mut code = 0u32;
-            let left = unsafe { GetExitCodeProcess(s.agent.as_ref().unwrap().raw(), &mut code) }
-                != 0
-                && code == EXIT_PACKAGE_CHANGE;
-            s.agent = None;
-            if left {
-                tracing::info!("session agent left for a package change, waiting");
-                s.next_launch = Instant::now() + PACKAGE_CHANGE_PAUSE;
-                continue;
-            }
             tracing::warn!("session agent exited");
+            s.agent = None;
             if s.window_start.elapsed() > RESTART_WINDOW {
                 s.window_start = Instant::now();
                 s.restarts = 0;
@@ -406,23 +390,13 @@ pub fn on_stop(f: impl Fn() + Send + Sync + 'static) {
 
 /// Runs the cleanup once and exits.
 fn stop_now() -> ! {
-    exit_cleanly(0)
-}
-
-/// In the session agent: the package is going; clean up and exit so that
-/// Windows can stop the service and finish (see `package`).
-pub fn leave_for_package_change() -> ! {
-    exit_cleanly(EXIT_PACKAGE_CHANGE)
-}
-
-fn exit_cleanly(code: u32) -> ! {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         if let Some(f) = ON_STOP.get() {
             f();
         }
     });
-    std::process::exit(code as i32);
+    std::process::exit(0);
 }
 
 /// Console mode: Ctrl+C / closing the window cleans up like a service stop.

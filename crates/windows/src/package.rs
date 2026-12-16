@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
-//! In the packaged clipboard helper: tell the session agent when the
-//! package is removed or updated.
+//! In the packaged clipboard helper: leave when the package is removed or
+//! updated.
 //!
-//! The session agent and its clipboard helper run outside the package's job
-//! (see `service::launch_in_session` and `file_clipboard::seclogon`) but keep
-//! its identity. A removal without forced shutdown (Settings, plain
-//! `Remove-AppxPackage`) then waits for them before stopping the service, and
-//! Windows cannot close them. `PackageCatalog` tells the package's own
-//! processes that it is going, but only those of a user the package is
-//! registered for: the session agent, SYSTEM, is never told. The helper runs
-//! as the logged on user, so it watches the catalog and tells the session
-//! agent, which leaves; the helper follows when its pipe closes.
+//! A removal without forced shutdown (Settings, plain `Remove-AppxPackage`)
+//! waits, before it stops the service, for the package's processes of the
+//! user it is registered for. The clipboard helper is the only one: it runs
+//! as the logged on user, outside the package's job (see
+//! `file_clipboard::seclogon`), so Windows cannot close it and waits forever.
+//! The service and the session agent run as SYSTEM and do not hold the
+//! removal up (measured): once the helper is gone, Windows stops the service,
+//! which stops the session agent.
+//!
+//! `PackageCatalog` tells the package's processes of that user that it is
+//! going; the SYSTEM ones are never told.
 
 use anyhow::{Context, Result};
 use windows::ApplicationModel::{
@@ -55,7 +57,7 @@ fn watch(changing: impl Fn() + Send + Sync + 'static) -> Result<()> {
         >::new(move |_, args| {
             if let Some(args) = args.as_ref() {
                 tracing::info!(
-                    "package being removed (progress {}), telling the session agent",
+                    "package being removed (progress {}), clipboard helper leaving",
                     args.Progress().unwrap_or(-1.0)
                 );
                 on_removal();
@@ -68,7 +70,7 @@ fn watch(changing: impl Fn() + Send + Sync + 'static) -> Result<()> {
             &TypedEventHandler::<PackageCatalog, PackageUpdatingEventArgs>::new(move |_, args| {
                 if let Some(args) = args.as_ref() {
                     tracing::info!(
-                        "package being updated (progress {}), telling the session agent",
+                        "package being updated (progress {}), clipboard helper leaving",
                         args.Progress().unwrap_or(-1.0)
                     );
                     changing();
