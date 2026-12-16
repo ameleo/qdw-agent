@@ -79,6 +79,11 @@ You may use AI coding assistants, as in the Linux kernel and LLVM, under these c
 Routine tools, such as editor completion of a few words, formatters and compilers, need no
 mention.
 
+## Releases
+
+Each release is tested by hand on Windows 11 and Fedora 45 guests before it is tagged, as
+[docs/release-checklist.md](docs/release-checklist.md) describes.
+
 ## Reporting security issues
 
 Do not open a public issue for a vulnerability; see [SECURITY.md](SECURITY.md).
