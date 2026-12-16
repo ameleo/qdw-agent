@@ -773,15 +773,15 @@ mod tests {
             .join(std::env::var_os("WAYLAND_DISPLAY").unwrap());
         let mut child = tokio::process::Command::new(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/target/debug/ameleo-display-agent"
+            "/../../target/debug/qdw-agent"
         ))
         .arg("session")
-        .env("AMELEO_DISPLAY_AGENT_SOCKET", &sock)
+        .env("QDW_AGENT_SOCKET", &sock)
         // Its own runtime directory, for its FUSE mount; the compositor
         // by its full path.
         .env("XDG_RUNTIME_DIR", &runtime)
         .env("WAYLAND_DISPLAY", &wayland)
-        .env("AMELEO_DISPLAY_AGENT_LOG", "debug")
+        .env("QDW_AGENT_LOG", "debug")
         .kill_on_drop(true)
         .spawn()
         .unwrap();
@@ -900,7 +900,7 @@ mod tests {
         let _ = std::fs::remove_file(&sock);
         let _ = std::process::Command::new("fusermount3")
             .args(["-u", "-z"])
-            .arg(runtime.join("ameleo-display-agent/clipboard"))
+            .arg(runtime.join("qdw-agent/clipboard"))
             .status();
         let _ = std::fs::remove_dir_all(&runtime);
         let _ = std::process::Command::new("wl-copy")

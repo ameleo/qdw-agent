@@ -27,13 +27,13 @@ compositors. It does not support X11 sessions.
 
 ## Repository layout
 
-The agent is one program, `ameleo-display-agent`, with two roles, as spice-vdagentd and
+The agent is one program, `qdw-agent`, with two roles, as spice-vdagentd and
 spice-vdagent have:
 
 | Role | Role in the guest |
 |---|---|
-| `ameleo-display-agent daemon` | The system service, run as root: the port, the host's D-Bus session and the session lock |
-| `ameleo-display-agent session` | The session agent, run as the user in each graphical session: the clipboard, the files copied both ways and the user's consent |
+| `qdw-agent daemon` | The system service, run as root: the port, the host's D-Bus session and the session lock |
+| `qdw-agent session` | The session agent, run as the user in each graphical session: the clipboard, the files copied both ways and the user's consent |
 
 The modules of `crates/linux/src`, by feature:
 
@@ -67,7 +67,7 @@ On Fedora 44 or 45, install the RPM of your release (`fc44` or `fc45`) from the
 [releases page](https://github.com/ameleo/qdw-agent/releases):
 
 ```
-sudo dnf install ./ameleo-display-agent-0.9.0-1.fc45.x86_64.rpm
+sudo dnf install ./qdw-agent-<version>-1.fc45.x86_64.rpm
 ```
 
 It brings FUSE with it. The package enables the session agent for the
@@ -88,19 +88,31 @@ change: it installs the new binary and restarts the daemon if it is running. `su
 uninstall` removes everything. Both remove what versions up to 0.7 made for the client
 printers (their CUPS queues and the `ameleo` backend) and the desktop effects.
 
-udev starts the daemon, `ameleo-display-agent.service`, when the agent port appears, at boot
+udev starts the daemon, `qdw-agent.service`, when the agent port appears, at boot
 too, and systemd stops it when the port goes away; the service needs no `enable`. Each graphical
-session starts its session agent, `ameleo-display-agent-session.service`, a systemd user
+session starts its session agent, `qdw-agent-session.service`, a systemd user
 service. To restart your own session agent on a new binary, without root, run
 `make restart-session`.
 
 On GNOME, each user must also enable the extension, then log out and in again:
 
 ```
-gnome-extensions enable ameleo-display-agent@ameleo.fr
+gnome-extensions enable qdw-agent@ameleo.fr
 ```
 
 To enable it for all users, add it to the `enabled-extensions` key in a dconf default.
+
+### Upgrading from ameleo-display-agent
+
+Up to 0.9.0 the package, the program and its units were named `ameleo-display-agent`. The
+`qdw-agent` package replaces it: `dnf upgrade` installs it, removes the old package, whose
+daemon stops, and starts the new daemon on the port. A session agent started under the old
+name keeps running until its user logs out: log out and in again for the clipboard to work.
+The GNOME Shell extension is now `qdw-agent@ameleo.fr`: at that login, the session agent
+replaces `ameleo-display-agent@ameleo.fr` by the new name in the user's `enabled-extensions`
+(with `gsettings`), and the Shell enables it at once. An extension enabled for all users by a
+dconf default under `/etc/dconf` is not renamed: change the name there. From the sources,
+`sudo make deploy` removes the files installed under the old name.
 
 If spice-vdagent is installed, stop and disable it (`spice-vdagentd.service` and the
 `spice-vdagent` autostart entry): both agents would drive the clipboard.
@@ -110,22 +122,22 @@ If spice-vdagent is installed, stop and disable it (`spice-vdagentd.service` and
 Both roles write their logs to the journal:
 
 ```
-journalctl -u ameleo-display-agent
-journalctl --user -u ameleo-display-agent-session
+journalctl -u qdw-agent
+journalctl --user -u qdw-agent-session
 ```
 
 To run the daemon in the foreground, stop the service first, because only one process can open
 the port:
 
 ```
-sudo systemctl stop ameleo-display-agent
-sudo AMELEO_DISPLAY_AGENT_LOG=debug ameleo-display-agent daemon
+sudo systemctl stop qdw-agent
+sudo QDW_AGENT_LOG=debug qdw-agent daemon
 ```
 
 | Variable | Default | Effect |
 |---|---|---|
-| `AMELEO_DISPLAY_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,ameleo_display_agent::daemon=trace` |
-| `AMELEO_DISPLAY_AGENT_SOCKET` | `/run/ameleo-display-agent/session.sock` | The socket between the daemon and the session agents, for development |
+| `QDW_AGENT_LOG` | `info` | The `tracing` filter, such as `debug` or `debug,qdw_agent::daemon=trace` |
+| `QDW_AGENT_SOCKET` | `/run/qdw-agent/session.sock` | The socket between the daemon and the session agents, for development |
 
 To set them for the services, use `systemctl edit` and add `Environment=` lines under
 `[Service]`.
@@ -146,7 +158,7 @@ interfaces for hosts. This section describes how this agent implements them in L
   and follows the seat0 session through logind: which user is in front of the screen, and
   whether the session is locked. On `Agent1.Reset`, it locks that session.
 * **Session agents.** Each graphical session runs a session agent as its user. It connects to
-  the daemon on `/run/ameleo-display-agent/session.sock`, with a peer-to-peer D-Bus connection:
+  the daemon on `/run/qdw-agent/session.sock`, with a peer-to-peer D-Bus connection:
   the daemon serves `fr.ameleo.DisplayAgent.Daemon1`, and the session agent serves
   `fr.ameleo.DisplayAgent.Session1` and `fr.ameleo.DisplayAgent.Consent1` (see `src/ipc.rs`).
 * **One user.** The daemon knows the user of each session agent from the socket. Only the agent
@@ -167,7 +179,7 @@ the D-Bus framing to see a new handshake, whatever the port reports.
   `wlr-data-control-unstable-v1`, which works without a window. It fetches host data only when a
   guest app pastes it.
 * **GNOME.** Mutter has no data control protocol, so the clipboard goes through the agent's
-  GNOME Shell extension. The extension only answers `/usr/bin/ameleo-display-agent` (or
+  GNOME Shell extension. The extension only answers `/usr/bin/qdw-agent` (or
   `/usr/local/bin`), so that other apps cannot use it to get around the clipboard rules of
   Wayland. The Shell needs the data when the selection is set: when the host copies, the agent
   fetches the data at once, in one format (text if there is any, PNG otherwise).
@@ -187,7 +199,7 @@ host that bridges an RDP client passes them on as they are.
   items, and leaves out pipes and devices.
 * **Host to guest.** Linux file managers paste paths, not file contents. So that nothing is
   copied into the guest in advance, the agent mounts a read-only FUSE file system on
-  `$XDG_RUNTIME_DIR/ameleo-display-agent/clipboard`, which only the user can see. When the user
+  `$XDG_RUNTIME_DIR/qdw-agent/clipboard`, which only the user can see. When the user
   pastes, the agent locks the host's clipboard content (`LockClipData`), puts the host's list in
   a folder of that file system, and gives the paths to the file manager. The file manager's
   reads go to the host as `FileContents` requests while it copies, with its own progress dialog.

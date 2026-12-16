@@ -32,7 +32,7 @@ use wayland_client::{Connection, Dispatch, EventQueue, Proxy, QueueHandle};
 use wayland_protocols_wlr::layer_shell::v1::client::{zwlr_layer_shell_v1, zwlr_layer_surface_v1};
 
 /// Offered with every selection the agent sets.
-pub const MARKER: &str = "application/x-ameleo-display-agent";
+pub const MARKER: &str = "application/x-qdw-agent";
 /// Largest guest clipboard read.
 const MAX_READ: usize = 256 * 1024 * 1024;
 /// The width of the border around the screens, in logical pixels.

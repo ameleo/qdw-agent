@@ -412,7 +412,7 @@ fn mount_host_files(state: &State, daemon: DaemonProxy<'static>) {
             let _ = daemon.host_unlock_clip_data(clip_data_id).await;
         });
     });
-    let mount = runtime.join("ameleo-display-agent").join("clipboard");
+    let mount = runtime.join("qdw-agent").join("clipboard");
     match hostfiles::HostFiles::mount(mount, fetch, unlock) {
         Ok(files) => {
             let _ = state.host_files.set(files);

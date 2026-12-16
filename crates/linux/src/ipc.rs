@@ -17,11 +17,11 @@
 
 use proto::Error;
 
-pub const SOCKET: &str = "/run/ameleo-display-agent/session.sock";
+pub const SOCKET: &str = "/run/qdw-agent/session.sock";
 
-/// [`SOCKET`], or `AMELEO_DISPLAY_AGENT_SOCKET` (tests, development).
+/// [`SOCKET`], or `QDW_AGENT_SOCKET` (tests, development).
 pub fn socket() -> std::path::PathBuf {
-    std::env::var_os("AMELEO_DISPLAY_AGENT_SOCKET")
+    std::env::var_os("QDW_AGENT_SOCKET")
         .map(Into::into)
         .unwrap_or_else(|| SOCKET.into())
 }

@@ -10,10 +10,19 @@
 //! The Shell sets a selection with its data: when the host copies, the
 //! agent fetches the host data at once (one type) instead of on paste.
 
+use std::time::Duration;
+
 use futures_util::StreamExt;
 use tokio::sync::mpsc;
 
 use super::wayland::Event;
+
+/// The extension's uuid.
+pub const EXTENSION: &str = "qdw-agent@ameleo.fr";
+/// Its uuid up to 0.9, when the agent was ameleo-display-agent.
+const OLD_EXTENSION: &str = "ameleo-display-agent@ameleo.fr";
+/// How long the renamed extension may take to answer once enabled.
+const ENABLE_WAIT: Duration = Duration::from_secs(5);
 
 #[zbus::proxy(
     interface = "fr.ameleo.DisplayAgent.Shell1",
@@ -76,7 +85,16 @@ pub async fn connect(events: mpsc::UnboundedSender<Event>) -> anyhow::Result<Han
         .build()
         .await?;
     let mut changes = shell.receive_owner_changed().await?;
-    match shell.get_mimetypes().await {
+    let mut first = shell.get_mimetypes().await;
+    if first.is_err() && rename_extension().await {
+        // The Shell enables it as soon as the setting changes.
+        let deadline = tokio::time::Instant::now() + ENABLE_WAIT;
+        while first.is_err() && tokio::time::Instant::now() < deadline {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            first = shell.get_mimetypes().await;
+        }
+    }
+    match first {
         Ok(mimes) => {
             tracing::info!("clipboard: GNOME Shell extension");
             if !mimes.is_empty() {
@@ -85,7 +103,7 @@ pub async fn connect(events: mpsc::UnboundedSender<Event>) -> anyhow::Result<Han
         }
         Err(e) => tracing::warn!(
             "the GNOME Shell extension does not answer ({e}): no clipboard until it is enabled \
-             (gnome-extensions enable ameleo-display-agent@ameleo.fr)"
+             (gnome-extensions enable {EXTENSION})"
         ),
     }
     tokio::spawn(async move {
@@ -99,4 +117,134 @@ pub async fn connect(events: mpsc::UnboundedSender<Event>) -> anyhow::Result<Han
         }
     });
     Ok(Handle { shell })
+}
+
+/// Up to 0.9 the extension was [`OLD_EXTENSION`]: where the user had it
+/// enabled, its uuid becomes [`EXTENSION`] in the Shell's
+/// `enabled-extensions`. The Shell loads every installed extension at its
+/// start, and enables one as soon as that setting lists it
+/// (`js/ui/extensionSystem.js`), so the renamed one runs at once. Returns
+/// whether the setting changed.
+async fn rename_extension() -> bool {
+    let out = match tokio::process::Command::new("gsettings")
+        .args(["get", "org.gnome.shell", "enabled-extensions"])
+        .output()
+        .await
+    {
+        Ok(out) if out.status.success() => out.stdout,
+        Ok(out) => {
+            tracing::debug!("gsettings get enabled-extensions: {}", out.status);
+            return false;
+        }
+        Err(e) => {
+            tracing::debug!("gsettings: {e}");
+            return false;
+        }
+    };
+    let Some(list) = parse_strv(&String::from_utf8_lossy(&out)) else {
+        tracing::warn!("enabled-extensions not understood: the extension is not renamed");
+        return false;
+    };
+    let Some(renamed) = renamed(&list) else {
+        return false;
+    };
+    match tokio::process::Command::new("gsettings")
+        .args([
+            "set",
+            "org.gnome.shell",
+            "enabled-extensions",
+            &format_strv(&renamed),
+        ])
+        .status()
+        .await
+    {
+        Ok(status) if status.success() => {
+            tracing::info!("GNOME Shell extension {OLD_EXTENSION} renamed {EXTENSION}");
+            true
+        }
+        Ok(status) => {
+            tracing::warn!("gsettings set enabled-extensions: {status}");
+            false
+        }
+        Err(e) => {
+            tracing::warn!("gsettings: {e}");
+            false
+        }
+    }
+}
+
+/// `list` with [`OLD_EXTENSION`] in place of [`EXTENSION`]; `None` when
+/// there is nothing to change.
+fn renamed(list: &[String]) -> Option<Vec<String>> {
+    if !list.iter().any(|u| u == OLD_EXTENSION) {
+        return None;
+    }
+    let mut out = Vec::with_capacity(list.len());
+    for uuid in list {
+        let uuid = if uuid == OLD_EXTENSION {
+            EXTENSION
+        } else {
+            uuid
+        };
+        if !out.iter().any(|u| u == uuid) {
+            out.push(uuid.to_string());
+        }
+    }
+    Some(out)
+}
+
+/// A string array as gsettings prints it (`['a', 'b']`, `@as []`), for
+/// extension uuids only: `None` for anything else, such as an escape.
+fn parse_strv(text: &str) -> Option<Vec<String>> {
+    let text = text.trim();
+    let text = text.strip_prefix("@as ").unwrap_or(text);
+    let inner = text.strip_prefix('[')?.strip_suffix(']')?.trim();
+    if inner.is_empty() {
+        return Some(Vec::new());
+    }
+    inner
+        .split(',')
+        .map(|item| {
+            let item = item.trim();
+            let uuid = item.strip_prefix('\'')?.strip_suffix('\'')?;
+            (!uuid.is_empty() && !uuid.contains(['\'', '"', '\\'])).then(|| uuid.to_string())
+        })
+        .collect()
+}
+
+fn format_strv(list: &[String]) -> String {
+    let items: Vec<String> = list.iter().map(|u| format!("'{u}'")).collect();
+    format!("[{}]", items.join(", "))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_old_uuid_is_renamed_in_place() {
+        let list = parse_strv("['a@x', 'ameleo-display-agent@ameleo.fr', 'b@y']\n").unwrap();
+        let new = renamed(&list).unwrap();
+        assert_eq!(new, ["a@x", "qdw-agent@ameleo.fr", "b@y"]);
+        assert_eq!(format_strv(&new), "['a@x', 'qdw-agent@ameleo.fr', 'b@y']");
+        // Both listed: once.
+        let both = parse_strv("['qdw-agent@ameleo.fr', 'ameleo-display-agent@ameleo.fr']").unwrap();
+        assert_eq!(renamed(&both).unwrap(), ["qdw-agent@ameleo.fr"]);
+    }
+
+    #[test]
+    fn nothing_changes_without_the_old_uuid() {
+        assert_eq!(renamed(&parse_strv("@as []").unwrap()), None);
+        assert_eq!(
+            renamed(&parse_strv("['qdw-agent@ameleo.fr']").unwrap()),
+            None
+        );
+    }
+
+    #[test]
+    fn only_plain_uuids_are_understood() {
+        assert_eq!(parse_strv("['a\\'b']"), None);
+        assert_eq!(parse_strv("a@x"), None);
+        assert_eq!(parse_strv("['']"), None);
+    }
 }

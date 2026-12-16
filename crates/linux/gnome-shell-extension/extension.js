@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //
-// The clipboard for ameleo-display-agent on GNOME, and the border around the
+// The clipboard for qdw-agent on GNOME, and the border around the
 // screens while someone else sees or controls the session.
 //
 // Serves fr.ameleo.DisplayAgent.Shell1 at /fr/ameleo/DisplayAgent/Shell on
@@ -43,8 +43,8 @@ const IFACE = `
 
 // Where packages install the agent.
 const AGENT_PATHS = [
-    '/usr/bin/ameleo-display-agent',
-    '/usr/local/bin/ameleo-display-agent',
+    '/usr/bin/qdw-agent',
+    '/usr/local/bin/qdw-agent',
 ];
 
 const CLIPBOARD = Meta.SelectionType.SELECTION_CLIPBOARD;
@@ -69,7 +69,7 @@ function callerExecutable(sender) {
     });
 }
 
-export default class AmeleoDisplayAgentExtension extends Extension {
+export default class QdwAgentExtension extends Extension {
     enable() {
         this._selection = global.display.get_selection();
         this._ours = null;
@@ -138,7 +138,7 @@ export default class AmeleoDisplayAgentExtension extends Extension {
             const exe = await callerExecutable(invocation.get_sender());
             if (!AGENT_PATHS.includes(exe)) {
                 invocation.return_dbus_error('org.freedesktop.DBus.Error.AccessDenied',
-                    `${exe} is not ameleo-display-agent`);
+                    `${exe} is not qdw-agent`);
                 return;
             }
             await fn();

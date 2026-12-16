@@ -1,14 +1,14 @@
-# The ameleo display agent for Fedora. `make rpm` builds it from the Git tree; the release
+# The Linux guest agent for Fedora. `make rpm` builds it from the Git tree; the release
 # workflow builds it for each tag. The build fetches the crates with cargo (Cargo.lock), so
 # it needs the network.
 
 # A Rust release build has no debug information to split.
 %global debug_package %{nil}
 
-Name:           ameleo-display-agent
+Name:           qdw-agent
 Version:        0.9.0
 Release:        1%{?dist}
-Summary:        Guest agent for QEMU -display dbus (ameleo display protocol)
+Summary:        Guest agent for QEMU -display dbus
 License:        GPL-3.0-only
 URL:            https://github.com/ameleo/qdw-agent
 Source0:        %{name}-%{version}.tar.gz
@@ -21,11 +21,15 @@ BuildRequires:  systemd-rpm-macros
 
 # File clipboard: host files pasted in the guest.
 Requires:       fuse3
+# The package was ameleo-display-agent up to 0.9.0-1 (Fedora Packaging Guidelines,
+# "Renaming/Replacing or Removing Existing Packages").
+Provides:       ameleo-display-agent%{?_isa} = %{version}-%{release}
+Obsoletes:      ameleo-display-agent < 0.9.0-2
 %{?systemd_requires}
 
 %description
 The Linux guest agent of QEMU's -display dbus: it replaces spice-vdagent and implements the
-ameleo display protocol over the virtio-serial port fr.ameleo.agent.0. A system daemon owns the
+D-Bus interfaces of qdw-agent-protocol over the virtio-serial port fr.ameleo.agent.0. A system daemon owns the
 port; a session agent in each Wayland session (GNOME, Plasma, wlroots) handles the clipboard,
 files copied both ways and the user's consent.
 
@@ -39,7 +43,7 @@ make -C crates/linux
 %make_install -C crates/linux PREFIX=%{_prefix}
 
 %post
-%systemd_post ameleo-display-agent.service
+%systemd_post qdw-agent.service
 # Up to 0.7 the agent made CUPS queues for the client printers, and kept the
 # desktop effects chosen by the host: they go.
 if command -v lpstat >/dev/null 2>&1; then
@@ -49,32 +53,38 @@ fi
 rm -rf /var/lib/ameleo-display-agent
 if [ $1 -eq 1 ]; then
     # Every graphical session starts the session agent.
-    systemctl --global enable ameleo-display-agent-session.service >/dev/null 2>&1 || :
+    systemctl --global enable qdw-agent-session.service >/dev/null 2>&1 || :
     # A daemon installed before (make deploy) runs the new binary.
-    systemctl try-restart ameleo-display-agent.service >/dev/null 2>&1 || :
+    systemctl try-restart qdw-agent.service >/dev/null 2>&1 || :
 fi
-# The daemon starts when the agent port appears (udev), or restarts on the new binary.
-udevadm control --reload >/dev/null 2>&1 || :
-udevadm trigger --action=add --subsystem-match=virtio-ports >/dev/null 2>&1 || :
 
 %preun
-%systemd_preun ameleo-display-agent.service
+%systemd_preun qdw-agent.service
 if [ $1 -eq 0 ]; then
-    systemctl --global disable ameleo-display-agent-session.service >/dev/null 2>&1 || :
+    systemctl --global disable qdw-agent-session.service >/dev/null 2>&1 || :
 fi
 
 %postun
-%systemd_postun_with_restart ameleo-display-agent.service
+%systemd_postun_with_restart qdw-agent.service
 udevadm control --reload >/dev/null 2>&1 || :
+
+# After the whole transaction: an upgrade from ameleo-display-agent has removed
+# it by now, its scriptlets stopped its daemon and disabled its session agent,
+# so the port is free. udev starts the daemon when the agent port is there, or
+# it restarts on the new binary. A session agent started under the old name
+# runs until the user logs out; the new one starts at the next login.
+%posttrans
+udevadm control --reload >/dev/null 2>&1 || :
+udevadm trigger --action=add --subsystem-match=virtio-ports >/dev/null 2>&1 || :
 
 %files
 %license LICENSE
 %doc crates/linux/README.md CHANGELOG.md
-%{_bindir}/ameleo-display-agent
-%{_unitdir}/ameleo-display-agent.service
-%{_userunitdir}/ameleo-display-agent-session.service
-%{_udevrulesdir}/60-ameleo-display-agent.rules
-%{_datadir}/gnome-shell/extensions/ameleo-display-agent@ameleo.fr/
+%{_bindir}/qdw-agent
+%{_unitdir}/qdw-agent.service
+%{_userunitdir}/qdw-agent-session.service
+%{_udevrulesdir}/60-qdw-agent.rules
+%{_datadir}/gnome-shell/extensions/qdw-agent@ameleo.fr/
 
 %changelog
 * Tue Dec 15 2026 Mickael Bourneuf - 0.9.0-1
