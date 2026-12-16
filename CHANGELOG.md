@@ -9,8 +9,9 @@ This file lists the changes in each release. The builds of both agents are avail
 
 - **Windows package removal no longer hangs:** removing the MSIX from Settings or with
   `Remove-AppxPackage` waited forever, because the session agent and its clipboard helper run
-  outside the package's job and Windows cannot close them. The session agent now leaves when
-  the package is being removed or updated, and the service waits before starting it again.
+  outside the package's job and Windows cannot close them. The clipboard helper, which runs as
+  the user the package is registered for, is told when the package is being removed or updated
+  and tells the session agent, which leaves; the service waits before starting it again.
 
 ## 0.10.0 — 2026-12-16
 

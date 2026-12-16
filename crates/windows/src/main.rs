@@ -180,7 +180,6 @@ fn run_session(role: &str, stderr: bool) -> anyhow::Result<()> {
     // Physical pixels everywhere: the consent windows size themselves per monitor.
     unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     service::watch_stop_event();
-    package::watch_removal();
     if stderr {
         service::watch_console_close();
     }

@@ -15,7 +15,9 @@
 //!   which the session agent makes to the host, and `Files`: after each
 //!   change of the clipboard, its sequence number and the raw `CF_HDROP` of
 //!   a copy of files, which the session agent does not see (see
-//!   [`super::watch`]).
+//!   [`super::watch`]); and `PackageChange`, with no payload, when the MSIX
+//!   package is being removed or updated: the session agent, SYSTEM, is not
+//!   told (see [`crate::package`]).
 //!
 //! Frames: `len: u32 LE` (kind and payload), `kind: u8`, payload. The
 //! helper exits when the session agent closes the pipe.
@@ -43,6 +45,7 @@ const CLEAR: u8 = 2;
 const CALL: u8 = 3;
 const REPLY: u8 = 4;
 const FILES: u8 = 5;
+const PACKAGE_CHANGE: u8 = 6;
 /// Larger than any legitimate frame (file list, 4 MiB chunk).
 const MAX_FRAME: usize = 64 * 1024 * 1024;
 
@@ -381,6 +384,10 @@ fn relay_calls(
             }
             continue;
         }
+        if kind == PACKAGE_CHANGE {
+            tracing::info!("the clipboard helper reports a package change, session agent leaving");
+            crate::service::leave_for_package_change();
+        }
         if kind != CALL {
             continue;
         }
@@ -580,6 +587,11 @@ impl Calls {
             &encode_files(report),
         );
     }
+
+    /// Tells the session agent that the package is being removed or updated.
+    fn package_change(&self) {
+        let _ = write_frame(&mut *self.to_service.lock().unwrap(), PACKAGE_CHANGE, &[]);
+    }
 }
 
 /// `qdw-agent clipboard-helper`: runs the virtual file data object
@@ -608,6 +620,12 @@ pub fn run_helper() -> anyhow::Result<()> {
     {
         let calls = calls.clone();
         watch::spawn(move |report| calls.report(&report))?;
+    }
+    {
+        // The session agent leaves, which closes the pipe: the helper then
+        // exits as usual.
+        let calls = calls.clone();
+        crate::package::watch_removal(move || calls.package_change());
     }
     tracing::info!("clipboard helper running");
     loop {
