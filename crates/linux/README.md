@@ -97,7 +97,7 @@ service. To restart your own session agent on a new binary, without root, run
 On GNOME, each user must also enable the extension, then log out and in again:
 
 ```
-gnome-extensions enable ameleo-display-agent@ameleo.fr
+gnome-extensions enable qdw-agent@ameleo.fr
 ```
 
 To enable it for all users, add it to the `enabled-extensions` key in a dconf default.
@@ -108,8 +108,11 @@ Up to 0.9.0 the package, the program and its units were named `ameleo-display-ag
 `qdw-agent` package replaces it: `dnf upgrade` installs it, removes the old package, whose
 daemon stops, and starts the new daemon on the port. A session agent started under the old
 name keeps running until its user logs out: log out and in again for the clipboard to work.
-The GNOME Shell extension keeps its name, `ameleo-display-agent@ameleo.fr`, so it stays
-enabled. From the sources, `sudo make deploy` removes the files installed under the old name.
+The GNOME Shell extension is now `qdw-agent@ameleo.fr`: at that login, the session agent
+replaces `ameleo-display-agent@ameleo.fr` by the new name in the user's `enabled-extensions`
+(with `gsettings`), and the Shell enables it at once. An extension enabled for all users by a
+dconf default under `/etc/dconf` is not renamed: change the name there. From the sources,
+`sudo make deploy` removes the files installed under the old name.
 
 If spice-vdagent is installed, stop and disable it (`spice-vdagentd.service` and the
 `spice-vdagent` autostart entry): both agents would drive the clipboard.

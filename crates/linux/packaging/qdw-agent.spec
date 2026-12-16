@@ -84,8 +84,7 @@ udevadm trigger --action=add --subsystem-match=virtio-ports >/dev/null 2>&1 || :
 %{_unitdir}/qdw-agent.service
 %{_userunitdir}/qdw-agent-session.service
 %{_udevrulesdir}/60-qdw-agent.rules
-# The extension keeps its uuid: each user enabled it by that name.
-%{_datadir}/gnome-shell/extensions/ameleo-display-agent@ameleo.fr/
+%{_datadir}/gnome-shell/extensions/qdw-agent@ameleo.fr/
 
 %changelog
 * Tue Dec 15 2026 Mickael Bourneuf - 0.9.0-1

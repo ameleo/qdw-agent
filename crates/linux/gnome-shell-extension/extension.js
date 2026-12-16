@@ -69,7 +69,7 @@ function callerExecutable(sender) {
     });
 }
 
-export default class AmeleoDisplayAgentExtension extends Extension {
+export default class QdwAgentExtension extends Extension {
     enable() {
         this._selection = global.display.get_selection();
         this._ours = null;

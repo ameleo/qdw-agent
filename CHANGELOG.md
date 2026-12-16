@@ -23,8 +23,10 @@ This file lists the changes in each release. The builds of both agents are avail
   (`/run/qdw-agent/session.sock`), the clipboard mount (`$XDG_RUNTIME_DIR/qdw-agent/clipboard`)
   and the variables (`QDW_AGENT_LOG`, `QDW_AGENT_SOCKET`). The package obsoletes
   `ameleo-display-agent`, so `dnf upgrade` replaces it; log out and in again afterwards, as a
-  session agent started under the old name stays until then. The GNOME Shell extension keeps
-  its name, `ameleo-display-agent@ameleo.fr`, and stays enabled.
+  session agent started under the old name stays until then. The GNOME Shell extension is
+  `qdw-agent@ameleo.fr`: at that login, the session agent renames it in the user's
+  `enabled-extensions`, so it stays enabled. A dconf default under `/etc/dconf` that enables
+  it for all users must be changed by hand.
 
 ## Windows agent, up to 0.9.0
 

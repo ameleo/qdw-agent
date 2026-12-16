@@ -15,7 +15,7 @@ DESTDIR ?=
 BINDIR = $(PREFIX)/bin
 LIBDIR = $(PREFIX)/lib
 DATADIR = $(PREFIX)/share
-EXTENSION = ameleo-display-agent@ameleo.fr
+EXTENSION = qdw-agent@ameleo.fr
 # The workspace: its version and its target directory.
 TOP = $(abspath $(CURDIR)/../..)
 VERSION = $(shell sed -n 's/^version = "\(.*\)"/\1/p' $(TOP)/Cargo.toml | head -n 1)
@@ -53,6 +53,7 @@ setup:
 	-systemctl --global disable $(OLD)-session.service
 	rm -f $(BINDIR)/$(OLD) $(LIBDIR)/systemd/system/$(OLD).service \
 		$(LIBDIR)/systemd/user/$(OLD)-session.service $(LIBDIR)/udev/rules.d/60-$(OLD).rules
+	rm -rf $(DATADIR)/gnome-shell/extensions/$(OLD)@ameleo.fr
 	systemctl daemon-reload
 	udevadm control --reload
 	udevadm trigger --action=add --subsystem-match=virtio-ports
@@ -78,6 +79,7 @@ uninstall:
 	-systemctl --global disable $(OLD)-session.service
 	rm -f $(DESTDIR)$(BINDIR)/$(OLD) $(DESTDIR)$(LIBDIR)/systemd/system/$(OLD).service \
 		$(DESTDIR)$(LIBDIR)/systemd/user/$(OLD)-session.service $(DESTDIR)$(LIBDIR)/udev/rules.d/60-$(OLD).rules
+	rm -rf $(DESTDIR)$(DATADIR)/gnome-shell/extensions/$(OLD)@ameleo.fr
 	# Installed up to 0.3.0, for the uinput pointer.
 	rm -f $(DESTDIR)$(LIBDIR)/modules-load.d/$(OLD).conf
 	rm -rf $(DESTDIR)$(DATADIR)/gnome-shell/extensions/$(EXTENSION)
