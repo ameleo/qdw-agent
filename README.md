@@ -41,9 +41,7 @@ cargo build --release -p qdw-agent-linux      # on Linux
 Each release on the [releases page](https://github.com/ameleo/qdw-agent/releases) provides the
 Windows agent as an MSIX package, signed with an internal certificate that comes with it, and
 the Linux agent as an RPM for Fedora 45. Both agents share
-one version. Up to 0.9.0 they had repositories of their own,
-[qdw-agent-win](https://github.com/ameleo/qdw-agent-win) and
-[qdw-agent-linux](https://github.com/ameleo/qdw-agent-linux).
+one version. Up to 0.9.0 they had repositories of their own, whose history is in this one.
 
 ## License
 
