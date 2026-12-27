@@ -3,6 +3,13 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
+## Unreleased
+
+### Security
+
+- **A user of the VM could cut the Linux agent's service off from the system bus** with a single
+  message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), in zbus).
+
 ## 0.10.2 — 2026-12-16
 
 Windows clipboard helper fixes; the Linux agent is unchanged.
