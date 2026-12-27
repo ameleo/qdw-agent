@@ -27,7 +27,7 @@ wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 wayland-protocols-wlr = { version = "0.3", features = ["client"] }
 image = { version = "0.25", default-features = false, features = ["png", "bmp", "jpeg"] }
 dirs = "7"
-fuser = { version = "0.19", default-features = false }
+fuser = { version = "0.23", default-features = false }
 futures-util = { version = "0.3", default-features = false }
 
 [dev-dependencies]
