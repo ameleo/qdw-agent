@@ -6,7 +6,7 @@
 %global debug_package %{nil}
 
 Name:           qdw-agent
-Version:        0.10.2
+Version:        0.10.3
 Release:        1%{?dist}
 Summary:        Guest agent for QEMU -display dbus
 License:        GPL-3.0-only
@@ -87,6 +87,10 @@ udevadm trigger --action=add --subsystem-match=virtio-ports >/dev/null 2>&1 || :
 %{_datadir}/gnome-shell/extensions/qdw-agent@ameleo.fr/
 
 %changelog
+* Sun Dec 27 2026 Mickael Bourneuf - 0.10.3-1
+- A user of the VM can no longer cut the service off from the system bus (zbus 6.9.0).
+- Dependencies updated, among them tokio 1.55 and fuser 0.23 (the file clipboard).
+
 * Wed Dec 16 2026 Mickael Bourneuf - 0.10.2-1
 - Windows-only fixes (clipboard helper restart); no change to the Linux agent.
 
