@@ -3,12 +3,20 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
-## Unreleased
+## 0.10.3 — 2026-12-27
+
+A security fix for the Linux agent, and updated dependencies in both.
+For qemu-dbus-webrtc 0.8.0 or later.
 
 ### Security
 
 - **A user of the VM could cut the Linux agent's service off from the system bus** with a single
   message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), in zbus).
+
+### Changed
+
+- Dependencies updated: tokio 1.55 in both agents, and fuser 0.23 in the Linux agent, which
+  mounts the host's copied files.
 
 ## 0.10.2 — 2026-12-16
 
