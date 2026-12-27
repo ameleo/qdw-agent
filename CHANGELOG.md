@@ -3,6 +3,13 @@
 This file lists the changes in each release. The builds of both agents are available on the
 [releases page](https://github.com/ameleo/qdw-agent/releases).
 
+## Unreleased
+
+### Security
+
+- **A user of the VM could cut the Linux agent's service off from the system bus** with a single
+  message ([RUSTSEC-2026-0724](https://rustsec.org/advisories/RUSTSEC-2026-0724), in zbus).
+
 ## 0.10.2 — 2026-12-16
 
 Windows clipboard helper fixes; the Linux agent is unchanged.
@@ -72,7 +79,7 @@ For qemu-dbus-webrtc 0.8.0 or later, whose agent protocol is the same.
 
 ## Windows agent, up to 0.9.0
 
-Released from [qdw-agent-win](https://github.com/ameleo/qdw-agent-win/releases).
+Released from a repository of its own, `qdw-agent-win`, since removed. Its history is in this one.
 
 ### 0.9.0 — 2026-12-15
 
@@ -88,7 +95,7 @@ the clipboard. The agent now serves the clipboard only.
   `HKLM\SOFTWARE\qdw-agent`; the effects were never written to the user's profile, so they end
   with the session. The agent still sets font smoothing to grayscale in each session, for the
   video encoding.
-- The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
+- The agent uses `qdw-agent-protocol` 0.8.0,
   which removes `Printer1`, `FileTransfer1` and `Display1`.
 
 ### 0.8.0 — 2026-12-14
@@ -128,7 +135,7 @@ driver for several monitors.
   The host drives the pointer with its USB tablet, which works from boot, on the logon screen
   and without the agent; a mouse filter driver makes the tablet cover every monitor.
   `Agent1.Reset` no longer has buttons to release.
-- The agent uses [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.7.0,
+- The agent uses `qdw-agent-protocol` 0.7.0,
   which removes `Mouse1`.
 
 ### 0.6.1 — 2026-12-09
@@ -153,7 +160,7 @@ names. `install` removes an agent of a previous version.
   `QDW_AGENT_LOG`, the registry key `HKLM\SOFTWARE\qdw-agent`. The Print Support App package is
   `qdw-agent-print.msix` (`Ameleo.QdwAgent.Printers`), its pipe `\\.\pipe\qdw-agent-print` and
   the URI scheme of the virtual printers `qdw-agent`, from
-  [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.6.0: this agent needs the
+  `qdw-agent-protocol` 0.6.0: this agent needs the
   app of the same names.
 - `install` removes an agent of a previous version: it stops and deletes the
   `ameleo-display-agent` service, removes the `Ameleo.DisplayAgent.Printers` package with its
@@ -170,7 +177,7 @@ release archive holds the agent alone.
 
 - The repository is renamed `qdw-agent-win`, the crate `qdw-agent`, and the release archive
   `qdw-agent-win-<version>-x86_64-windows`. The D-Bus contract comes from
-  [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.4.1, the renamed
+  `qdw-agent-protocol` 0.4.1, the renamed
   ameleo-display-protocol. What is installed keeps its names: `ameleo-display-agent.exe`, its
   service, its print package and pipe.
 
@@ -212,7 +219,7 @@ No change to the agent's code since 0.4.0, apart from its version: the documenta
 
 Client drives and printers are part of the agent, which no longer relays interfaces to a
 companion service. It implements
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.4.0, on zbus 6.
+`ameleo-display-protocol` 0.4.0, on zbus 6.
 The release archive holds the agent and the camera source; the Print Support App of the client
 printers (`ameleo-display-agent-print.msix`) is distributed apart.
 
@@ -232,7 +239,7 @@ printers (`ameleo-display-agent-print.msix`) is distributed apart.
 
 #### Changed
 
-- zbus 6, and [ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol)
+- zbus 6, and `ameleo-display-protocol`
   0.4.0. The D-Bus messages do not change: a host on zbus 5 still speaks to the agent.
 
 #### Removed
@@ -255,7 +262,7 @@ printers (`ameleo-display-agent-print.msix`) is distributed apart.
 ### 0.3.0 — 2026-11-27
 
 The agent asks the signed-in user before someone views or controls the session. It implements
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.2.
+`ameleo-display-protocol` 0.1.2.
 
 #### Added
 
@@ -280,7 +287,7 @@ The agent asks the signed-in user before someone views or controls the session. 
 
 The clipboard now carries files and folders both ways, and the camera decoder runs in a sandbox
 instead of the SYSTEM session agent. Like 0.1.0, it implements
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.1.
+`ameleo-display-protocol` 0.1.1.
 
 #### Added
 
@@ -318,7 +325,7 @@ instead of the SYSTEM session agent. Like 0.1.0, it implements
 
 The first release: a Windows guest agent for QEMU `-display dbus`, written in Rust, which
 replaces spice-vdagent-win and implements
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.1. It talks to
+`ameleo-display-protocol` 0.1.1. It talks to
 the host over one virtio-serial port, with a peer-to-peer D-Bus session and one versioned D-Bus
 interface per feature. It runs as a service (LocalSystem) and follows the console session,
 including the logon screen and the UAC secure desktop. It runs on Windows 10 (version 1703 or
@@ -342,7 +349,7 @@ The release archive contains the agent (`ameleo-display-agent.exe`) and the came
 
 ## Linux agent, up to 0.9.0
 
-Released from [qdw-agent-linux](https://github.com/ameleo/qdw-agent-linux/releases).
+Released from a repository of its own, `qdw-agent-linux`, since removed. Its history is in this one.
 
 ### 0.9.0 — 2026-12-15
 
@@ -360,7 +367,7 @@ desktop effects are gone. Installing it removes what earlier versions made for t
   animations any more. When an earlier version turned one off, the session agent gives the
   user's own setting back at its start; installing this version deletes the host's choice kept
   in `/var/lib/ameleo-display-agent`.
-- **Protocol 0.8.0:** [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.8.0,
+- **Protocol 0.8.0:** `qdw-agent-protocol` 0.8.0,
   which removes `Printer1`, `FileTransfer1` and `Display1`. The agent now serves the clipboard,
   the file clipboard and the user's consent, as the Windows agent 0.9.0 does.
 - The quick-xml and zip dependencies go with the printers.
@@ -374,7 +381,7 @@ follows the Windows agent 0.7.0, which made the same change.
   pointer goes through QEMU's own input devices. The session agent no longer sends the monitor
   layout to the daemon, and the agent no longer loads the `uinput` module. The evdev and drm
   dependencies go with it.
-- **Protocol 0.7.0:** [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol) 0.7.0,
+- **Protocol 0.7.0:** `qdw-agent-protocol` 0.7.0,
   without `Camera1`, `Drive1` and `Mouse1`.
 - **Fedora 44 and 45:** each release has its RPMs for both.
 
@@ -384,7 +391,7 @@ The client cameras and drives leave the agent: cameras now come through QEMU USB
 dropped as too risky. The repository is renamed qdw-agent-linux.
 
 - **Renamed:** the repository is renamed `qdw-agent-linux` and the crate `qdw-agent`. The
-  D-Bus contract comes from [qdw-agent-protocol](https://github.com/ameleo/qdw-agent-protocol)
+  D-Bus contract comes from `qdw-agent-protocol`
   0.4.1, the renamed ameleo-display-protocol. What is installed keeps its names: the program
   `ameleo-display-agent`, its package, its systemd units, its udev rules and its GNOME Shell
   extension.
@@ -420,7 +427,7 @@ else views or controls the session, and a sandbox for the client cameras' decode
 
 The first release: a Linux guest agent for QEMU `-display dbus`, written in Rust, which replaces
 spice-vdagent and implements
-[ameleo-display-protocol](https://github.com/ameleo/ameleo-display-protocol) 0.1.0. It talks to
+`ameleo-display-protocol` 0.1.0. It talks to
 the host over one virtio-serial port, with a peer-to-peer D-Bus session and one versioned D-Bus
 interface per feature. A system daemon owns the port and the pointer; a session agent in each
 Wayland session (GNOME, Plasma or wlroots) handles the user's desktop.
